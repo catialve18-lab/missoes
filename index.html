@@ -204,7 +204,12 @@ label{font-size:13px;color:var(--mut);display:grid;gap:4px}
 .who3 button{min-height:46px;border-radius:12px;border:2px solid var(--line);background:#120a24;color:var(--ink);font-weight:800;cursor:pointer}
 .who3 button.on.a{background:var(--a);border-color:var(--a);color:#120a24}
 .who3 button.on.b{background:var(--b);border-color:var(--b);color:#120a24}
-.who3 button.on.ab{background:linear-gradient(90deg,var(--a),var(--b));border-color:#fff;color:#120a24}
+.who3 button.on.race{background:linear-gradient(90deg,var(--a),var(--sun),var(--b));border-color:#fff;color:#120a24}
+.card.race{--c:linear-gradient(90deg,#ff7ab8,#ffb23d,#22e0c8)}
+.tag.race{color:var(--sun)}
+.prize.race{background:linear-gradient(150deg,#ff8a3d,#ff3d9a 60%,#6b2bd9)}
+.xtra{font:400 15px Anton,sans-serif;color:var(--sun);display:block;text-align:right}
+.hint2{font-size:13px;color:var(--sun);margin:-4px 0 0}
 
 /* ---------- efeitos ---------- */
 #fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:30}
@@ -294,7 +299,7 @@ label{font-size:13px;color:var(--mut);display:grid;gap:4px}
   <form id="form">
     <div class="grab"></div>
     <h1 style="font-size:30px">Nova missão</h1>
-    <div><label>Para quem</label><div class="who3" id="who3"><button type="button" data-who="a" class="a" id="w-a"></button><button type="button" data-who="b" class="b" id="w-b"></button><button type="button" data-who="ab" class="ab">Os dois</button></div></div>
+    <div><label>Para quem</label><div class="who3" id="who3"><button type="button" data-who="a" class="a" id="w-a"></button><button type="button" data-who="b" class="b" id="w-b"></button><button type="button" data-who="race" class="race">Corrida</button></div><p class="hint2" id="racehint" hidden>Missão para os dois: quem a cumprir primeiro ganha a recompensa mais 50% extra.</p></div>
     <label>Missão <input id="f-title" type="text" maxlength="80" placeholder="Ex.: Treino de pernas" required></label>
     <div class="two">
       <label>Sítio <input id="f-place" type="text" maxlength="40" placeholder="Ex.: Ginásio"></label>
@@ -315,8 +320,9 @@ label{font-size:13px;color:var(--mut);display:grid;gap:4px}
 <div id="setup" hidden><div class="box">
   <h1>Missões diárias</h1>
   <div id="st1">
-    <p>Cria um jogo novo e envia o convite ao teu par, ou entra com o código que recebeste.</p>
+    <p>Escreve o teu nome. Depois cria um jogo novo e envia o convite ao teu par, ou entra com o código que recebeste.</p>
     <div style="display:grid;gap:12px;margin-top:14px">
+      <input id="myname" type="text" maxlength="20" placeholder="O teu nome" aria-label="O teu nome" autocomplete="given-name" style="text-transform:none;letter-spacing:0">
       <button class="go" id="newgame" type="button">Criar jogo novo</button>
       <div class="or">ou</div>
       <input id="code" type="text" maxlength="8" placeholder="CÓDIGO" aria-label="Código do jogo" autocomplete="off" autocapitalize="characters">
@@ -324,8 +330,8 @@ label{font-size:13px;color:var(--mut);display:grid;gap:4px}
     </div>
   </div>
   <div id="st2" hidden>
-    <p>Quem és tu? Fica guardado neste telemóvel.</p>
-    <div class="pick2" style="margin-top:14px"><button id="who-a" data-claim="a" style="background:var(--a)"></button><button id="who-b" data-claim="b" style="background:var(--b)"></button></div>
+    <p>Este jogo já tem dois jogadores. Qual deles és tu? Fica guardado neste telemóvel.</p>
+    <div class="pick2" style="margin-top:14px"><button id="who-a" data-take="a" style="background:var(--a)"></button><button id="who-b" data-take="b" style="background:var(--b)"></button></div>
   </div>
   <p id="setupmsg" class="lead"></p>
 </div></div>
@@ -351,7 +357,7 @@ const money=n=>'$'+Math.round(+n||0).toLocaleString('pt-PT');
 
 const S={missions:[],places:[],rewards:[],purchases:[]};
 const P0={uid:'',name:'',cash:0,xp:0,streak:0,lastAll:'',bonusOn:'',wk:'',wpts:0,pwk:'',ppts:0};
-const P={a:{...P0,name:'Ela'},b:{...P0,name:'Ele'}};
+const P={a:{...P0},b:{...P0}};
 let db=null,mode='wait',loaded=false,tab='map';
 let me='a';try{me=localStorage.getItem('missoes-eu')||'a'}catch(e){}
 let myId=null,room='';
@@ -359,9 +365,11 @@ try{myId=localStorage.getItem('missoes-dev');if(!myId){myId=uid()+uid();localSto
 const lockedMe=()=>mode==='db'&&myId&&(P.a.uid===myId?'a':P.b.uid===myId?'b':null);
 const canEditR=r=>(r.by==='b'?'b':'a')===me&&(mode!=='db'||!!lockedMe());
 const other=k=>k==='a'?'b':'a';
-const nm=k=>P[k].name||(k==='a'?'Jogador 1':'Jogador 2');
-const ini=k=>(nm(k).trim()[0]||'?').toUpperCase();
-const whoOf=m=>m.who==='a'?'a':'b';
+const nm=k=>P[k].name||(mode==='db'?'À espera':(k==='a'?'Jogador 1':'Jogador 2'));
+const ini=k=>(P[k].name||(mode==='db'?'?':nm(k))).trim().charAt(0).toUpperCase()||'?';
+const whoOf=m=>m.who==='race'?'race':m.who==='a'?'a':'b';
+const isRace=m=>m.who==='race';
+const raceReward=m=>Math.round((+m.reward||0)*1.5);
 const weekStart=(o=0)=>{const d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7)-7*o);return ds(d)};
 const wpts=k=>P[k].wk===weekStart()?P[k].wpts||0:0;
 let view='pt',sel=null,picking=false,pick=null,fwho=null;
@@ -428,8 +436,11 @@ async function toggle(id,from){
   if(busy)return;busy=true;
   try{
     const m=S.missions.find(x=>x.id===id);if(!m)return;
-    const k=whoOf(m),q=P[k];
-    const was=isDone(m),upd={...m,doneOn:was?null:today()},r=+m.reward||0,sign=was?-1:1;
+    const race=isRace(m),was=isDone(m);
+    if(race&&was&&m.doneBy!==me)return;
+    const k=race?(was?m.doneBy:me):whoOf(m),q=P[k];
+    const upd={...m,doneOn:was?null:today()},r=race?raceReward(m):(+m.reward||0),sign=was?-1:1;
+    if(race)upd.doneBy=was?null:k;
     const p={cash:Math.max(0,(q.cash||0)+sign*r),xp:Math.max(0,(q.xp||0)+sign*r)};
     const oldRank=Math.floor((q.xp||0)/LVL);
     const after=forP(k,S.missions.map(x=>x.id===id?upd:x).filter(x=>x.daily||!x.doneOn||x.doneOn===today()));
@@ -441,7 +452,7 @@ async function toggle(id,from){
     Object.assign(p,earn(k,sign*r+bonus));
     if(was)SFX.undo();
     else{
-      showBanner('Missão cumprida!',nm(k)+' +'+money(r));SFX.win();buzz([30,40,60]);
+      if(race)showBanner('Corrida ganha!',nm(k)+' +'+money(r)+' (com 50% extra)');else showBanner('Missão cumprida!',nm(k)+' +'+money(r));SFX.win();buzz([30,40,60]);
       const rc=from?.getBoundingClientRect();burst(rc?rc.left+rc.width/2:innerWidth/2,rc?rc.top+rc.height/2:innerHeight/2,k);
       if(bonus)setTimeout(()=>{showBanner(nm(k)+': dia completo!','Bónus +'+money(bonus)+' · '+p.streak+(p.streak===1?' dia':' dias')+' seguidos');SFX.big();burst(innerWidth/2,innerHeight*.45,k,70)},1800);
       const nr=Math.floor(p.xp/LVL);
@@ -636,7 +647,7 @@ function frame(t){
       const g=grp[mm.lat.toFixed(5)+','+mm.lon.toFixed(5)];
       if(g.length>1){const j=g.indexOf(mm.id),an=-Math.PI/2+j*2*Math.PI/g.length,rr=14+5*g.length;X+=Math.cos(an)*rr;Y+=Math.sin(an)*rr}
       const k=whoOf(mm);
-      blip(X,Y,isDone(mm)?'✓':ini(k),isDone(mm),{id:mm.id},sel===mm.id,k==='a'?'#ff7ab8':'#22e0c8',ph+i*.27);
+      blip(X,Y,k==='race'?(isDone(mm)&&mm.doneBy?ini(mm.doneBy):'!'):isDone(mm)?'✓':ini(k),isDone(mm),{id:mm.id},sel===mm.id,k==='race'?'#ffb23d':k==='a'?'#ff7ab8':'#22e0c8',ph+i*.27);
       if(sel===mm.id)label(mm.title,X+28,Y);
     });
     if(pick&&pick.city===view){const [X,Y]=toScreen(view,...proj(view,pick.lat,pick.lon));pin(X,Y)}
@@ -715,6 +726,10 @@ deck.addEventListener('click',e=>{
 });
 function cardHTML(m){
   const k=whoOf(m),d=isDone(m);
+  if(k==='race'){const w=m.doneBy==='a'||m.doneBy==='b'?m.doneBy:null;
+    return '<article class="card race'+(d?' done':'')+'" data-card="'+esc(m.id)+'"><div class="top"><span><span class="tag race">Corrida</span> · '+esc(CN[m.city]?.n||'Sem local')+(m.daily?' · diária':'')+'</span><button class="x" data-del="'+esc(m.id)+'" aria-label="Apagar '+esc(m.title)+'">✕</button></div>'+
+    '<div class="tt">'+esc(m.title)+'</div><div class="pl">'+esc(m.place||'')+'</div><div class="rw">'+money(raceReward(m))+'<span class="xtra">+50% ao primeiro</span></div>'+
+    (d?(w===me?'<button class="hold" data-undo="'+esc(m.id)+'"><span>Ganhaste ✓ · desfazer</span></button>':'<button class="hold" disabled><span>'+esc(w?nm(w):'O teu par')+' chegou primeiro</span></button>'):'<button class="hold" aria-label="Segura para ganhar '+esc(m.title)+'"><i></i><span>Segura para ganhar</span></button>')+'</article>'}
   return '<article class="card '+k+(d?' done':'')+'" data-card="'+esc(m.id)+'"><div class="top"><span><span class="tag '+k+'">'+esc(nm(k))+'</span> · '+esc(CN[m.city]?.n||'Sem local')+(m.daily?' · diária':'')+'</span><button class="x" data-del="'+esc(m.id)+'" aria-label="Apagar '+esc(m.title)+'">✕</button></div>'+
     '<div class="tt">'+esc(m.title)+'</div><div class="pl">'+esc(m.place||'')+'</div><div class="rw">'+money(m.reward)+'</div>'+
     (d?'<button class="hold" data-undo="'+esc(m.id)+'"><span>Cumprida ✓ · desfazer</span></button>':'<button class="hold" aria-label="Segura para cumprir '+esc(m.title)+'"><i></i><span>Segura para cumprir</span></button>')+'</article>';
@@ -731,11 +746,11 @@ function render(){
   const vAll=visible();
   // HUD
   for(const k of['a','b']){
-    const q=P[k],mine=forP(k,vAll),pp=mine.filter(m=>!isDone(m)).length;
+    const q=P[k],mine=forP(k,vAll),pp=mine.filter(m=>!isDone(m)).length+vAll.filter(m=>isRace(m)&&!isDone(m)).length;
     $('av-'+k).textContent=ini(k);$('cn-'+k).textContent=nm(k);countTo($('cc-'+k),q.cash||0);$('st-'+k).innerHTML=stars(pp);
     $('ch-'+k).classList.toggle('me',me===k);
     $('w-'+k).textContent=nm(k);$('me-'+k).textContent=nm(k);$('me-'+k).classList.toggle('on',me===k);
-    $('who-'+k).textContent=nm(k);$('who-'+k).disabled=!!P[k].uid&&P[k].uid!==myId;
+    $('who-'+k).textContent=nm(k);
   }
   $('ctabs').innerHTML=[['pt','Portugal']].concat(CITIES.map(c=>[c.id,c.n])).map(([id,n])=>{
     const p=id==='pt'?0:vAll.filter(m=>m.city===id&&!isDone(m)).length;
@@ -785,7 +800,7 @@ function render(){
   // hoje
   const pend=vAll.filter(m=>!isDone(m)).length;
   $('todaylead').textContent=loaded?(vAll.length?pend+' por cumprir · '+(vAll.length-pend)+' cumpridas · bónus para quem cumprir todas as suas':'Ainda não há missões. Carrega no +.'):'A carregar…';
-  $('todaygrid').innerHTML=vAll.map(m=>{const k=whoOf(m),d=isDone(m);return '<div class="prize '+k+'" style="min-height:150px;'+(d?'opacity:.5':'')+'"><div class="by">'+esc(nm(k))+' · '+esc(CN[m.city]?.n||'')+'</div><div class="pt"'+(d?' style="text-decoration:line-through"':'')+'>'+esc(m.title)+'</div><div class="pp" style="font-size:22px">'+money(m.reward)+'</div><button class="buy" data-mgo="'+esc(m.id)+'">'+(d?'Cumprida ✓':'Ver no mapa')+'</button></div>'}).join('');
+  $('todaygrid').innerHTML=vAll.map(m=>{const k=whoOf(m),d=isDone(m);return '<div class="prize '+k+'" style="min-height:150px;'+(d?'opacity:.5':'')+'"><div class="by">'+esc(k==='race'?(d&&m.doneBy?'Corrida · ganhou '+nm(m.doneBy):'Corrida'):nm(k))+' · '+esc(CN[m.city]?.n||'')+'</div><div class="pt"'+(d?' style="text-decoration:line-through"':'')+'>'+esc(m.title)+'</div><div class="pp" style="font-size:22px">'+money(k==='race'?raceReward(m):m.reward)+'</div><button class="buy" data-mgo="'+esc(m.id)+'">'+(d?'Cumprida ✓':'Ver no mapa')+'</button></div>'}).join('');
 
   // folha
   renderSheet();
@@ -802,6 +817,7 @@ function renderSheet(){
   $('pick').textContent=pick?'Mudar local':'Marcar no mapa';
   if(!fwho)fwho=other(me);
   document.querySelectorAll('#who3 button').forEach(b=>b.classList.toggle('on',b.dataset.who===fwho));
+  $('racehint').hidden=fwho!=='race';
 }
 
 /* ---------- navegação ---------- */
@@ -825,13 +841,13 @@ $('form').addEventListener('submit',async e=>{
   if(!loc){$('pick').click();return}
   const place=$('f-place').value.trim()||(saved?saved.name:'');
   const base={title,place,city:loc.city,lat:loc.lat,lon:loc.lon,reward:Math.max(0,+$('f-reward').value||0),daily:$('f-daily').checked,doneOn:null,created:Date.now()};
-  const ws=fwho==='ab'?['a','b']:[fwho];
+  const ws=[fwho];
   if(!saved&&$('f-keep').checked&&place)await saveDoc('places',{id:uid(),name:place,city:loc.city,lat:loc.lat,lon:loc.lon});
   $('f-title').value='';$('f-place').value='';$('f-keep').checked=false;pick=null;
   closeSheet();SFX.tick();
   let last=null;for(const k of ws){last={id:uid(),who:k,...base};await saveDoc('missions',last)}
   if(view!==base.city)setView(base.city);
-  sel=last.id;render();setTimeout(()=>scrollToCard(last.id),120);
+  sel=last.id;render();setTimeout(()=>{scrollToCard(last.id);if(cam[base.city]){const [x,y]=proj(base.city,base.lat,base.lon);flyTo(base.city,x,y,Math.max(cam[base.city].s,1.3))}},120);
 });
 document.addEventListener('submit',async e=>{
   if(e.target.id!=='rform')return;e.preventDefault();
@@ -845,6 +861,7 @@ document.addEventListener('click',e=>{
   if(v=g('tab'))return setTab(v);
   if(v=g('view'))return setView(v);
   if(v=g('who')){fwho=v;return renderSheet()}
+  if(v=g('take')){if(mode!=='db')return;savePlayer(v,{uid:myId});me=v;$('setup').hidden=true;return}
   if(v=g('claim')){if(mode!=='db'||P[v].uid||lockedMe())return;savePlayer(v,{uid:myId});me=v;$('setup').hidden=true;return}
   if(v=g('me')){if(lockedMe())return;me=v;try{localStorage.setItem('missoes-eu',v)}catch(e){};return render()}
   if(v=g('buy'))return buy(v,e.target.closest('button'));
@@ -867,21 +884,31 @@ function setupFlow(fb){
   return new Promise(res=>{
     $('setup').hidden=false;$('st1').hidden=false;$('st2').hidden=true;
     const done=c=>res(c);
+    const myName=()=>{const n=$('myname').value.trim();if(!n){$('setupmsg').textContent='Escreve primeiro o teu nome.';$('myname').focus()}return n};
     $('newgame').onclick=async()=>{
+      const name=myName();if(!name)return;
       const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let c='';for(let i=0;i<6;i++)c+=A[Math.floor(Math.random()*A.length)];
       $('setupmsg').textContent='A criar…';
       try{
         const d=fb.mk(c);
-        await d.doc('players/a').set({...P0,name:'Ela'});await d.doc('players/b').set({...P0,name:'Ele'});
+        await d.doc('players/a').set({...P0,name,uid:myId||''});await d.doc('players/b').set({...P0});
         for(const r of SAMPLE.rewards)await d.doc('rewards/'+r.id).set({title:r.title,price:r.price,by:'a'});
         $('setupmsg').textContent='';done(c);
       }catch(e){$('setupmsg').textContent='Não foi possível criar o jogo. Verifica a ligação à internet.'}
     };
     $('join').onclick=async()=>{
+      const name=myName();if(!name)return;
       const c=$('code').value.toUpperCase().replace(/[^A-Z0-9]/g,'');
       if(c.length<6){$('setupmsg').textContent='O código tem 6 letras ou números.';return}
       $('setupmsg').textContent='A procurar…';
-      try{const s=await fb.mk(c).doc('players/a').get();if(!s.exists){$('setupmsg').textContent='Não encontrei nenhum jogo com esse código.';return}$('setupmsg').textContent='';done(c)}
+      try{
+        const d=fb.mk(c),sa=await d.doc('players/a').get();if(!sa.exists){$('setupmsg').textContent='Não encontrei nenhum jogo com esse código.';return}
+        const sb=await d.doc('players/b').get(),A0={...P0,...sa.data()},B0={...P0,...(sb.exists?sb.data():{})};
+        if(A0.uid!==myId&&B0.uid!==myId){
+          if(!B0.uid)await d.doc('players/b').set({...B0,name,uid:myId||''});
+          else if(!A0.uid)await d.doc('players/a').set({...A0,name,uid:myId||''});
+        }
+        $('setupmsg').textContent='';done(c)}
       catch(e){$('setupmsg').textContent='Não foi possível entrar. Verifica a ligação à internet.'}
     };
   });
@@ -920,7 +947,7 @@ const timer=setTimeout(goLocal,10000);
       db.collection(col).onSnapshot(s=>{if(col==='missions')loaded=true;S[col]=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
     }
     for(const k of['a','b'])db.doc('players/'+k).onSnapshot(s=>{if(s.exists)P[k]={...P0,...s.data()};
-      if(first&&s.exists&&k==='b'){first=false;if(!lockedMe()){$('setup').hidden=false;$('st1').hidden=true;$('st2').hidden=false}else $('setup').hidden=true}
+      if(first&&s.exists&&k==='b'){first=false;if(!lockedMe()){$('setup').hidden=false;$('st1').hidden=true;$('st2').hidden=false;$('setupmsg').textContent=''}else $('setup').hidden=true}
       render()});
     $('modo').textContent='Sincronizado entre os dois telemóveis. Também funciona sem rede.';
   }catch(e){clearTimeout(timer);mode='wait';goLocal()}
