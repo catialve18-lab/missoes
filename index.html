@@ -207,6 +207,7 @@ label{font-size:13px;color:var(--mut);display:grid;gap:4px}
 .who3 button.on.race{background:linear-gradient(90deg,var(--a),var(--sun),var(--b));border-color:#fff;color:#120a24}
 .card.race{--c:linear-gradient(90deg,#ff7ab8,#ffb23d,#22e0c8)}
 .tag.race{color:var(--sun)}
+svg.run{width:1.1em;height:1.3em;vertical-align:-.25em;margin-right:3px}
 .prize.race{background:linear-gradient(150deg,#ff8a3d,#ff3d9a 60%,#6b2bd9)}
 .xtra{font:400 15px Anton,sans-serif;color:var(--sun);display:block;text-align:right}
 .hint2{font-size:13px;color:var(--sun);margin:-4px 0 0}
@@ -299,7 +300,7 @@ label{font-size:13px;color:var(--mut);display:grid;gap:4px}
   <form id="form">
     <div class="grab"></div>
     <h1 style="font-size:30px">Nova missão</h1>
-    <div><label>Para quem</label><div class="who3" id="who3"><button type="button" data-who="a" class="a" id="w-a"></button><button type="button" data-who="b" class="b" id="w-b"></button><button type="button" data-who="race" class="race">Corrida</button></div><p class="hint2" id="racehint" hidden>Missão para os dois: quem a cumprir primeiro ganha a recompensa mais 50% extra.</p></div>
+    <div><label>Para quem</label><div class="who3" id="who3"><button type="button" data-who="a" class="a" id="w-a"></button><button type="button" data-who="b" class="b" id="w-b"></button><button type="button" data-who="race" class="race"><svg class="run" viewBox="-11 -13 22 26" aria-hidden="true"><circle cx="2.5" cy="-9" r="2.8" fill="currentColor"/><path d="M1-5L-1.5 2.5M.5-3.5L5-1 8-4M.5-3.5L-3.5-2-6.5 1M-1.5 2.5L3.5 6 2.5 11M-1.5 2.5L-4.5 7-9 6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Corrida</button></div><p class="hint2" id="racehint" hidden>Missão para os dois: quem a cumprir primeiro ganha a recompensa mais 50% extra.</p></div>
     <label>Missão <input id="f-title" type="text" maxlength="80" placeholder="Ex.: Treino de pernas" required></label>
     <div class="two">
       <label>Sítio <input id="f-place" type="text" maxlength="40" placeholder="Ex.: Ginásio"></label>
@@ -369,6 +370,7 @@ const nm=k=>P[k].name||(mode==='db'?'À espera':(k==='a'?'Jogador 1':'Jogador 2'
 const ini=k=>(P[k].name||(mode==='db'?'?':nm(k))).trim().charAt(0).toUpperCase()||'?';
 const whoOf=m=>m.who==='race'?'race':m.who==='a'?'a':'b';
 const isRace=m=>m.who==='race';
+const RUNSVG=`<svg class="run" viewBox="-11 -13 22 26" aria-hidden="true"><circle cx="2.5" cy="-9" r="2.8" fill="currentColor"/><path d="M1-5L-1.5 2.5M.5-3.5L5-1 8-4M.5-3.5L-3.5-2-6.5 1M-1.5 2.5L3.5 6 2.5 11M-1.5 2.5L-4.5 7-9 6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const raceReward=m=>Math.round((+m.reward||0)*1.5);
 const weekStart=(o=0)=>{const d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7)-7*o);return ds(d)};
 const wpts=k=>P[k].wk===weekStart()?P[k].wpts||0:0;
@@ -602,8 +604,19 @@ function blip(x,y,t,done,data,hl,col,ph){
   cx.shadowColor='#000';cx.shadowBlur=10;cx.shadowOffsetY=3;
   cx.beginPath();cx.arc(x,y,hl?22:17,0,7);cx.fillStyle=done?'#6d6488':col;cx.fill();cx.shadowBlur=0;cx.shadowOffsetY=0;
   cx.lineWidth=hl?4:3;cx.strokeStyle=hl?'#fff':'#120a24';cx.stroke();
-  cx.fillStyle='#120a24';cx.font='400 18px Anton,sans-serif';cx.textAlign='center';cx.textBaseline='middle';cx.fillText(t,x,y+1);cx.textAlign='start';
+  if(t==='RUN')runner(x,y,hl?1.25:1);else{
+  cx.fillStyle='#120a24';cx.font='400 18px Anton,sans-serif';cx.textAlign='center';cx.textBaseline='middle';cx.fillText(t,x,y+1);cx.textAlign='start';}
   blips.push({x,y,r:24,...data});
+}
+function runner(x,y,s){
+  cx.save();cx.translate(x,y);cx.scale(s,s);cx.strokeStyle='#120a24';cx.fillStyle='#120a24';cx.lineWidth=2.6;cx.lineCap='round';cx.lineJoin='round';
+  cx.beginPath();cx.arc(2.5,-9,2.8,0,7);cx.fill();
+  cx.beginPath();cx.moveTo(1,-5);cx.lineTo(-1.5,2.5);
+  cx.moveTo(0.5,-3.5);cx.lineTo(5,-1);cx.lineTo(8,-4);
+  cx.moveTo(0.5,-3.5);cx.lineTo(-3.5,-2);cx.lineTo(-6.5,1);
+  cx.moveTo(-1.5,2.5);cx.lineTo(3.5,6);cx.lineTo(2.5,11);
+  cx.moveTo(-1.5,2.5);cx.lineTo(-4.5,7);cx.lineTo(-9,6.5);
+  cx.stroke();cx.restore();
 }
 function pin(x,y){
   cx.fillStyle='#ff3d9a';cx.strokeStyle='#fff';cx.lineWidth=3;
@@ -647,7 +660,7 @@ function frame(t){
       const g=grp[mm.lat.toFixed(5)+','+mm.lon.toFixed(5)];
       if(g.length>1){const j=g.indexOf(mm.id),an=-Math.PI/2+j*2*Math.PI/g.length,rr=14+5*g.length;X+=Math.cos(an)*rr;Y+=Math.sin(an)*rr}
       const k=whoOf(mm);
-      blip(X,Y,k==='race'?(isDone(mm)&&mm.doneBy?ini(mm.doneBy):'!'):isDone(mm)?'✓':ini(k),isDone(mm),{id:mm.id},sel===mm.id,k==='race'?'#ffb23d':k==='a'?'#ff7ab8':'#22e0c8',ph+i*.27);
+      blip(X,Y,k==='race'?(isDone(mm)&&mm.doneBy?ini(mm.doneBy):'RUN'):isDone(mm)?'✓':ini(k),isDone(mm),{id:mm.id},sel===mm.id,k==='race'?'#ffb23d':k==='a'?'#ff7ab8':'#22e0c8',ph+i*.27);
       if(sel===mm.id)label(mm.title,X+28,Y);
     });
     if(pick&&pick.city===view){const [X,Y]=toScreen(view,...proj(view,pick.lat,pick.lon));pin(X,Y)}
@@ -727,7 +740,7 @@ deck.addEventListener('click',e=>{
 function cardHTML(m){
   const k=whoOf(m),d=isDone(m);
   if(k==='race'){const w=m.doneBy==='a'||m.doneBy==='b'?m.doneBy:null;
-    return '<article class="card race'+(d?' done':'')+'" data-card="'+esc(m.id)+'"><div class="top"><span><span class="tag race">Corrida</span> · '+esc(CN[m.city]?.n||'Sem local')+(m.daily?' · diária':'')+'</span><button class="x" data-del="'+esc(m.id)+'" aria-label="Apagar '+esc(m.title)+'">✕</button></div>'+
+    return '<article class="card race'+(d?' done':'')+'" data-card="'+esc(m.id)+'"><div class="top"><span><span class="tag race">'+RUNSVG+'Corrida</span> · '+esc(CN[m.city]?.n||'Sem local')+(m.daily?' · diária':'')+'</span><button class="x" data-del="'+esc(m.id)+'" aria-label="Apagar '+esc(m.title)+'">✕</button></div>'+
     '<div class="tt">'+esc(m.title)+'</div><div class="pl">'+esc(m.place||'')+'</div><div class="rw">'+money(raceReward(m))+'<span class="xtra">+50% ao primeiro</span></div>'+
     (d?(w===me?'<button class="hold" data-undo="'+esc(m.id)+'"><span>Ganhaste ✓ · desfazer</span></button>':'<button class="hold" disabled><span>'+esc(w?nm(w):'O teu par')+' chegou primeiro</span></button>'):'<button class="hold" aria-label="Segura para ganhar '+esc(m.title)+'"><i></i><span>Segura para ganhar</span></button>')+'</article>'}
   return '<article class="card '+k+(d?' done':'')+'" data-card="'+esc(m.id)+'"><div class="top"><span><span class="tag '+k+'">'+esc(nm(k))+'</span> · '+esc(CN[m.city]?.n||'Sem local')+(m.daily?' · diária':'')+'</span><button class="x" data-del="'+esc(m.id)+'" aria-label="Apagar '+esc(m.title)+'">✕</button></div>'+
