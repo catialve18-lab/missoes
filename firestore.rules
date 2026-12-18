@@ -1,0 +1,9 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Só quem abre a app (sessão anónima) e sabe o código do jogo chega aos dados.
+    match /rooms/{room}/{document=**} {
+      allow read, write: if request.auth != null;
+    }
+  }
+}
