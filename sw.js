@@ -1,5 +1,5 @@
 // Guarda a app e os mapas para abrir rápido e funcionar sem rede.
-const CACHE = 'missoes-v3';
+const CACHE = 'missoes-v4';
 const FILES = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png',
   'portugal.json', 'coimbra.json', 'feira.json', 'famalicao.json'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
