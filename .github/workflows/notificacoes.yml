@@ -1,0 +1,39 @@
+name: Notificações
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'   # o GitHub corre isto mais ou menos de 5 em 5 minutos (às vezes atrasa)
+    - cron: '23 4 * * 1'    # uma vez por semana: mantém o agendamento ativo
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: notificacoes
+  cancel-in-progress: false
+
+jobs:
+  enviar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci --omit=dev
+        working-directory: server
+      - run: node notify.js
+        working-directory: server
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      # O GitHub desliga agendamentos de repositórios sem atividade há 60 dias; isto volta a ligá-lo.
+      - name: Manter ativo
+        if: github.event.schedule == '23 4 * * 1'
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/notificacoes.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}

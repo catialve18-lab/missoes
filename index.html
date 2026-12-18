@@ -34,7 +34,8 @@ if(!cfg||!cfg.apiKey){window.__fbResolve(null)}else{
         get:async()=>{const s=await F.getDoc(F.doc(fs,R+p));return{exists:s.exists(),data:()=>s.data()}},
         onSnapshot:cb=>F.onSnapshot(F.doc(fs,R+p),s=>cb({exists:s.exists(),data:()=>s.data()}))})
     }};
-    window.__fbResolve({mk});
+    const pubKey=async()=>{try{const s=await F.getDoc(F.doc(fs,'pub/vapid'));return s.exists()?s.data().key:null}catch(e){return null}};
+    window.__fbResolve({mk,pubKey});
   }catch(e){console.error(e);window.__fbResolve(null)}
 }
 </script>
@@ -298,7 +299,8 @@ svg.run{width:1.1em;height:1.3em;vertical-align:-.25em;margin-right:3px}
   <div class="set">
     <div class="row2" id="roomrow" hidden>Código do jogo <span class="code" id="room"></span><button class="btn" id="inv" type="button">Convidar</button></div>
     <div class="row2" id="localme" hidden><span>Estou a jogar como</span><div class="seg"><button data-me="a" id="me-a"></button><button data-me="b" id="me-b"></button></div></div>
-    <div class="row2"><button class="btn" id="snd" type="button">Som: ligado</button><button class="btn" id="swap" type="button" hidden>Trocar de jogador</button></div>
+    <div class="row2"><button class="btn" id="snd" type="button">Som: ligado</button><button class="btn" id="ntf" type="button">Notificações: desligadas</button><button class="btn" id="swap" type="button" hidden>Trocar de jogador</button></div>
+    <p class="lead" id="ntfmsg" hidden></p>
     <p class="lead" id="modo"></p>
   </div>
   <h2>Locais guardados</h2>
@@ -487,7 +489,8 @@ async function toggle(id,from){
     Object.assign(p,earn(k,sign*r+bonus));
     if(was)SFX.undo();
     else{
-      if(race)showBanner('Corrida ganha!',nm(k)+' +'+money(r));else showBanner('Missão cumprida!',nm(k)+' +'+money(r));SFX.win();buzz([30,40,60]);
+      if(race)showBanner('Corrida ganha!',nm(k)+' +'+money(r));else showBanner('Missão cumprida!',nm(k)+' +'+money(r));
+      if(race)ping(other(me),nm(me)+' ganhou a corrida','«'+m.title+'» · levou '+money(r)+'.');else ping(other(me),nm(me)+(k===me?' cumpriu uma missão':' marcou uma missão tua'),'«'+m.title+'» · +'+money(r));SFX.win();buzz([30,40,60]);
       const rc=from?.getBoundingClientRect();burst(rc?rc.left+rc.width/2:innerWidth/2,rc?rc.top+rc.height/2:innerHeight/2,k);
       if(bonus)setTimeout(()=>{showBanner(nm(k)+': dia completo!','Bónus +'+money(bonus)+' · '+p.streak+(p.streak===1?' dia':' dias')+' seguidos');SFX.big();burst(innerWidth/2,innerHeight*.45,k,70)},1800);
       const nr=Math.floor(p.xp/LVL);
@@ -507,6 +510,7 @@ async function toggleBoth(m,from){
   Object.assign(p,earn(k,sign*r));
   if(was)SFX.undo();
   else{
+    ping(o,first?nm(k)+' chegou primeiro!':nm(k)+' também cumpriu',first?'«'+m.title+'» · ainda podes fazer e ganhar '+money(raceReward(m))+'.':'«'+m.title+'»');
     showBanner(first?'Chegaste primeiro!':'Missão cumprida!',nm(k)+' +'+money(r)+(first?' (com 50% extra)':''));SFX.win();buzz([30,40,60]);
     const rc=from?.getBoundingClientRect();burst(rc?rc.left+rc.width/2:innerWidth/2,rc?rc.top+rc.height/2:innerHeight/2,k);
     const nr=Math.floor(p.xp/LVL);
@@ -514,6 +518,36 @@ async function toggleBoth(m,from){
   }
   await saveDoc('missions',upd);await savePlayer(k,p);
 }
+/* ---------- notificações ---------- */
+let FB=null,pushOn=false;
+function ping(to,title,body){if(mode!=='db'||!db||to===me)return;saveDoc('events',{id:uid(),to,title,body:body||'',ts:Date.now()}).catch(()=>{})}
+const b64u=s=>{const p='='.repeat((4-s.length%4)%4),b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))};
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+function ntfMsg(t){$('ntfmsg').textContent=t||'';$('ntfmsg').hidden=!t}
+async function saveSub(sub){if(mode==='db'&&db&&myId)await db.doc('subs/'+myId).set({k:me,sub:JSON.stringify(sub),ts:Date.now()})}
+async function pushState(){
+  try{if(!('serviceWorker' in navigator)||!('PushManager' in window))return;const reg=await navigator.serviceWorker.getRegistration();const sub=reg&&await reg.pushManager.getSubscription();
+    pushOn=!!sub&&Notification.permission==='granted';if(pushOn)await saveSub(sub);render()}catch(e){}
+}
+async function enablePush(){
+  if(pushOn){ntfMsg('As notificações estão ligadas. Para as desligar, vai a Definições do iPhone → Notificações → Missões.');return}
+  if(/iPhone|iPad/.test(navigator.userAgent)&&!standalone()){ntfMsg('No iPhone as notificações só funcionam com a app instalada: no Safari, carrega em Partilhar → Adicionar ao ecrã principal, e abre a app a partir do ícone.');return}
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){ntfMsg('Este telemóvel não suporta notificações nesta app. No iPhone é preciso o iOS 16.4 ou mais recente.');return}
+  if(mode!=='db'||!FB){ntfMsg('As notificações precisam do jogo sincronizado (Firebase).');return}
+  ntfMsg('A ligar…');
+  try{
+    const perm=await Notification.requestPermission();
+    if(perm!=='granted'){ntfMsg('Não deste autorização. Podes ligá-la em Definições do iPhone → Notificações → Missões.');return}
+    const key=await FB.pubKey();
+    if(!key){ntfMsg('O servidor de notificações ainda não está ligado. Tenta daqui a uns minutos.');return}
+    const reg=await navigator.serviceWorker.ready;
+    let sub=await reg.pushManager.getSubscription();
+    if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(key)});
+    await saveSub(sub);pushOn=true;render();
+    ntfMsg('Pronto! Vais receber avisos quando '+nm(other(me))+' cumprir missões, ganhar corridas ou comprar prémios, e lembretes às 9h e às 20h. Podem demorar alguns minutos a chegar.');
+  }catch(e){ntfMsg('Não foi possível ligar as notificações. Tenta outra vez.')}
+}
+$('ntf').onclick=enablePush;
 async function buy(id,btn){
   const r=S.rewards.find(x=>x.id===id);if(!r||busy)return;
   if((P[me].cash||0)<r.price)return;
@@ -523,6 +557,7 @@ async function buy(id,btn){
     const rc=btn?.getBoundingClientRect();if(rc)burst(rc.left+rc.width/2,rc.top,me,40);
     await savePlayer(me,{cash:(P[me].cash||0)-r.price});
     await saveDoc('purchases',{id:uid(),buyer:me,title:r.title,price:r.price,at:Date.now(),delivered:false});
+    ping(other(me),(r.by||'a')===other(me)?nm(me)+' comprou um prémio teu':nm(me)+' comprou: '+r.title,(r.by||'a')===other(me)?'«'+r.title+'» · vê em Loja → Vales por entregar.':money(r.price));
   }finally{busy=false}
 }
 async function saveReward(id){
@@ -820,7 +855,7 @@ function render(){
   $('tug').innerHTML='<div class="msg">'+(wa===wb?'Empate esta semana':esc(nm(wa>wb?'a':'b'))+' vai à frente por '+money(Math.abs(wa-wb)))+'</div><div class="bar"><i class="ta" style="width:'+pa+'%"></i><i class="tb" style="width:'+(100-pa)+'%"></i></div><div class="lbls"><span style="color:var(--a)">'+money(wa)+'</span><span style="color:var(--b)">'+money(wb)+'</span></div><div class="sm">Ganho desde segunda-feira'+((la||lb)?' · Semana passada: '+(la===lb?'empate':esc(nm(la>lb?'a':'b'))+' ganhou'):'')+'</div>';
   $('roomrow').hidden=mode!=='db';$('room').textContent=room;
   $('localme').hidden=mode==='db';$('swap').hidden=!lk;
-  $('snd').textContent='Som: '+(soundOn?'ligado':'desligado');
+  $('snd').textContent='Som: '+(soundOn?'ligado':'desligado');$('ntf').textContent='Notificações: '+(pushOn?'ligadas':'desligadas');
   $('plc').innerHTML=S.places.length?S.places.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(p=>'<div class="plc"><button class="go2" data-pgo="'+esc(p.id)+'"><b>'+esc(p.name)+'</b><small>'+esc(areaOf(p)||'')+' · ver no mapa</small></button><button class="x" data-pdel="'+esc(p.id)+'" aria-label="Apagar '+esc(p.name)+'">✕</button></div>').join(''):'<div class="none">Marca um sítio ao criar uma missão e ativa “Guardar este sítio”.</div>';
 
   // hoje
@@ -876,6 +911,7 @@ $('form').addEventListener('submit',async e=>{
   $('f-title').value='';$('f-place').value='';$('f-keep').checked=false;pick=null;
   closeSheet();SFX.tick();
   let last=null;for(const k of ws){last={id:uid(),who:k,...base};await saveDoc('missions',last)}
+  if(fwho!==me)ping(other(me),fwho==='race'?'Nova corrida de '+nm(me):'Nova missão de '+nm(me),'«'+title+'» · '+money(base.reward)+(area?' · '+area:''));
   if(view!=='all'&&view!==area)view='all';
   sel=last.id;render();setTimeout(()=>{scrollToCard(last.id);flyToM(last)},120);
 });
@@ -969,7 +1005,7 @@ const timer=setTimeout(goLocal,10000);
     if(!room)room=await setupFlow(fb);
     try{localStorage.setItem('missoes-sala',room)}catch(e){}
     if(location.search)history.replaceState(null,'',location.pathname);
-    db=fb.mk(room);mode='db';
+    db=fb.mk(room);mode='db';FB=fb;setTimeout(pushState,1500);
     let first=true;
     for(const col of Object.keys(S)){
       db.collection(col).onSnapshot(s=>{if(col==='missions')loaded=true;S[col]=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});

@@ -1,0 +1,10 @@
+{
+  "name": "missoes-notificacoes",
+  "private": true,
+  "type": "module",
+  "description": "Envia as notificações da app Missões (corre no GitHub Actions).",
+  "dependencies": {
+    "firebase-admin": "^13.0.0",
+    "web-push": "^3.6.7"
+  }
+}
