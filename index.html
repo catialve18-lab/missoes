@@ -120,6 +120,7 @@ h2{font-size:26px;line-height:1.1;margin:22px 0 10px}
 .card .tt{font:400 26px/1.08 Anton,sans-serif;margin:8px 0 4px;padding-right:84px;overflow-wrap:anywhere}
 .card .pl{font-size:14px;color:var(--mut)}
 .card .rw{position:absolute;right:14px;top:34px;font:400 26px Anton,sans-serif;color:var(--cash);text-shadow:2px 2px 0 #0fb35b22}
+.card .acts{display:flex;gap:2px;margin:-8px -10px -8px 0}.card .acts .x{margin:0}
 .card .x{background:none;border:0;color:var(--mut);font-size:18px;min-width:36px;min-height:36px;cursor:pointer;margin:-8px -10px -8px 0}
 .hold{position:relative;margin-top:14px;width:100%;min-height:52px;border-radius:14px;border:0;background:var(--field);color:var(--ink);font:400 20px Anton,sans-serif;letter-spacing:.5px;cursor:pointer;overflow:hidden;touch-action:none}
 .hold i{position:absolute;inset:0;transform-origin:left;transform:scaleX(0);background:var(--c);opacity:.9}
@@ -302,7 +303,7 @@ svg.run{width:1.1em;height:1.3em;vertical-align:-.25em;margin-right:3px}
   <div class="tug" id="tug"></div>
   <h2>Definições</h2>
   <div class="set">
-    <small class="hint">Versão 15 · bónus diário fixo de $100</small>
+    <small class="hint">Versão 16 · editar missões</small>
     <div class="row2" id="roomrow" hidden>Código do jogo <span class="code" id="room"></span><button class="btn" id="inv" type="button">Convidar</button></div>
     <div class="row2" id="localme" hidden><span>Estou a jogar como</span><div class="seg"><button data-me="a" id="me-a"></button><button data-me="b" id="me-b"></button></div></div>
     <div class="row2"><button class="btn" id="snd" type="button">Som: ligado</button><button class="btn" id="ntf" type="button">Notificações: desligadas</button><button class="btn" id="swap" type="button" hidden>Trocar de jogador</button></div>
@@ -336,8 +337,8 @@ svg.run{width:1.1em;height:1.3em;vertical-align:-.25em;margin-right:3px}
 <div class="sheet" id="sheet" aria-hidden="true">
   <form id="form">
     <div class="grab"></div>
-    <h1 style="font-size:30px">Nova missão</h1>
-    <div><label>Para quem</label><div class="who3" id="who3"><button type="button" data-who="a" class="a" id="w-a"></button><button type="button" data-who="b" class="b" id="w-b"></button><button type="button" data-who="race" class="race"><svg class="run" viewBox="-11 -13 22 26" aria-hidden="true"><circle cx="2.5" cy="-9" r="2.8" fill="currentColor"/><path d="M1-5L-1.5 2.5M.5-3.5L5-1 8-4M.5-3.5L-3.5-2-6.5 1M-1.5 2.5L3.5 6 2.5 11M-1.5 2.5L-4.5 7-9 6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Corrida</button><button type="button" data-who="duo" class="duo">Os dois</button></div><div class="rmode" id="duoloc" hidden><button type="button" data-dloc="same">Mesmo local</button><button type="button" data-dloc="sep">Cada um no seu</button></div><small class="hint" id="duohint" hidden></small><div id="racehint" hidden><div class="rmode"><button type="button" data-rmode="one">Só um faz</button><button type="button" data-rmode="both">Os dois fazem</button></div><p class="hint2" id="rmodehint"></p></div></div>
+    <h1 style="font-size:30px" id="sheeth">Nova missão</h1>
+    <div><label>Para quem</label><div class="who3" id="who3"><button type="button" data-who="a" class="a" id="w-a"></button><button type="button" data-who="b" class="b" id="w-b"></button><button type="button" data-who="race" class="race"><svg class="run" viewBox="-11 -13 22 26" aria-hidden="true"><circle cx="2.5" cy="-9" r="2.8" fill="currentColor"/><path d="M1-5L-1.5 2.5M.5-3.5L5-1 8-4M.5-3.5L-3.5-2-6.5 1M-1.5 2.5L3.5 6 2.5 11M-1.5 2.5L-4.5 7-9 6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Corrida</button><button type="button" data-who="duo" class="duo">Os dois</button></div><div class="rmode" id="duoloc" hidden><button type="button" data-dloc="same">Mesmo local</button><button type="button" data-dloc="sep">Cada um no seu</button></div><small class="hint" id="duohint" hidden></small><small class="hint" id="wholock" hidden>Já foi cumprida hoje, por isso não dá para mudar para quem é.</small><div id="racehint" hidden><div class="rmode"><button type="button" data-rmode="one">Só um faz</button><button type="button" data-rmode="both">Os dois fazem</button></div><p class="hint2" id="rmodehint"></p></div></div>
     <label>Missão <input id="f-title" type="text" maxlength="80" placeholder="Ex.: Treino de pernas" required></label>
     <div class="stepb" id="duostep" hidden></div>
     <div class="two">
@@ -422,7 +423,7 @@ const doneFor=(m,k)=>isBoth(m)?m['d'+k]===today():isDone(m);
 const firstOf=m=>{const a=m.da===today()?m.ta:null,b=m.db===today()?m.tb:null;return a&&b?(a<=b?'a':'b'):a?'a':b?'b':null};
 const weekStart=(o=0)=>{const d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7)-7*o);return ds(d)};
 const wpts=k=>P[k].wk===weekStart()?P[k].wpts||0:0;
-let fdloc='same',duoFirst=null;
+let fdloc='same',duoFirst=null,editId=null;
 let view='all',sel=null,picking=false,pick=null,fwho=null,frmode='one',fwhen='rep',fdays=new Set([0,1,2,3,4,5,6]);
 
 const SAMPLE={
@@ -803,6 +804,7 @@ deck.addEventListener('pointerdown',e=>{
 const cancelHold=()=>{if(holdT){clearTimeout(holdT);holdT=null;deck.querySelectorAll('.hold.go').forEach(b=>b.classList.remove('go'))}};
 ['pointerup','pointercancel','pointerleave'].forEach(ev=>deck.addEventListener(ev,cancelHold));
 deck.addEventListener('click',e=>{
+  if(e.target.closest('[data-edit]'))return;
   const u=e.target.closest('[data-undo]');if(u)return toggle(u.dataset.undo);
   const d=e.target.closest('[data-del]');if(d)return delDoc('missions',d.dataset.del);
   const c=e.target.closest('.card');
@@ -812,14 +814,14 @@ function cardHTML(m){
   const k=whoOf(m),d=isDone(m);
   if(isBoth(m)){const md=doneFor(m,me),o=other(me),od=doneFor(m,o),f=firstOf(m);
     const st=od&&!md?esc(nm(o))+' já fez: ganhas '+money(raceReward(m)):!od&&!md?'+50% ao primeiro ('+money(Math.round(raceReward(m)*1.5))+')':od?esc(nm(o))+' também fez':(P[o].name?'À espera de '+esc(nm(o)):'À espera do teu par');
-    return '<article class="card race'+(d?' done':'')+'" data-card="'+esc(m.id)+'"><div class="top"><span><span class="tag race">'+RUNSVG+'Corrida a dois</span> · '+esc(areaOf(m))+whenTxt(m)+'</span><button class="x" data-del="'+esc(m.id)+'" aria-label="Apagar '+esc(m.title)+'">✕</button></div>'+
+    return '<article class="card race'+(d?' done':'')+'" data-card="'+esc(m.id)+'"><div class="top"><span><span class="tag race">'+RUNSVG+'Corrida a dois</span> · '+esc(areaOf(m))+whenTxt(m)+'</span><span class="acts"><button class="x" data-edit="'+esc(m.id)+'" aria-label="Editar '+esc(m.title)+'">✎</button><button class="x" data-del="'+esc(m.id)+'" aria-label="Apagar '+esc(m.title)+'">✕</button></span></div>'+
     '<div class="tt">'+esc(m.title)+'</div><div class="pl">'+esc(m.place||'')+'</div><div class="rw">'+money(raceReward(m))+'<span class="xtra">'+st+'</span></div>'+
     (md?'<button class="hold" data-undo="'+esc(m.id)+'"><span>'+(f===me?'Primeiro':'Feito')+' ✓ +'+money(+m['r'+me]||0)+' · desfazer</span></button>':'<button class="hold" aria-label="Segura para cumprir '+esc(m.title)+'"><i></i><span>Segura para cumprir</span></button>')+'</article>'}
   if(k==='race'){const w=m.doneBy==='a'||m.doneBy==='b'?m.doneBy:null;
-    return '<article class="card race'+(d?' done':'')+'" data-card="'+esc(m.id)+'"><div class="top"><span><span class="tag race">'+RUNSVG+'Corrida</span> · '+esc(areaOf(m))+whenTxt(m)+'</span><button class="x" data-del="'+esc(m.id)+'" aria-label="Apagar '+esc(m.title)+'">✕</button></div>'+
+    return '<article class="card race'+(d?' done':'')+'" data-card="'+esc(m.id)+'"><div class="top"><span><span class="tag race">'+RUNSVG+'Corrida</span> · '+esc(areaOf(m))+whenTxt(m)+'</span><span class="acts"><button class="x" data-edit="'+esc(m.id)+'" aria-label="Editar '+esc(m.title)+'">✎</button><button class="x" data-del="'+esc(m.id)+'" aria-label="Apagar '+esc(m.title)+'">✕</button></span></div>'+
     '<div class="tt">'+esc(m.title)+'</div><div class="pl">'+esc(m.place||'')+'</div><div class="rw">'+money(raceReward(m))+'<span class="xtra">só para o primeiro</span></div>'+
     (d?(w===me?'<button class="hold" data-undo="'+esc(m.id)+'"><span>Ganhaste ✓ · desfazer</span></button>':'<button class="hold" disabled><span>'+esc(w?nm(w):'O teu par')+' chegou primeiro</span></button>'):'<button class="hold" aria-label="Segura para ganhar '+esc(m.title)+'"><i></i><span>Segura para ganhar</span></button>')+'</article>'}
-  return '<article class="card '+k+(d?' done':'')+'" data-card="'+esc(m.id)+'"><div class="top"><span><span class="tag '+k+'">'+esc(nm(k))+'</span> · '+esc(areaOf(m))+whenTxt(m)+'</span><button class="x" data-del="'+esc(m.id)+'" aria-label="Apagar '+esc(m.title)+'">✕</button></div>'+
+  return '<article class="card '+k+(d?' done':'')+'" data-card="'+esc(m.id)+'"><div class="top"><span><span class="tag '+k+'">'+esc(nm(k))+'</span> · '+esc(areaOf(m))+whenTxt(m)+'</span><span class="acts"><button class="x" data-edit="'+esc(m.id)+'" aria-label="Editar '+esc(m.title)+'">✎</button><button class="x" data-del="'+esc(m.id)+'" aria-label="Apagar '+esc(m.title)+'">✕</button></span></div>'+
     '<div class="tt">'+esc(m.title)+'</div><div class="pl">'+esc(m.place||'')+'</div><div class="rw">'+money(m.reward)+'</div>'+
     (d?'<button class="hold" data-undo="'+esc(m.id)+'"><span>Cumprida ✓ · desfazer</span></button>':'<button class="hold" aria-label="Segura para cumprir '+esc(m.title)+'"><i></i><span>Segura para cumprir</span></button>')+'</article>';
 }
@@ -896,7 +898,7 @@ function render(){
   // próximas (agendadas para outros dias)
   const nx=S.missions.filter(m=>!dueToday(m)).map(m=>({m,d:nextDue(m)})).filter(x=>x.d).sort((a,b)=>a.d-b.d);
   $('nexth').hidden=!nx.length;
-  $('nextlist').innerHTML=nx.map(({m,d})=>{const k=whoOf(m);return '<div class="plc"><div class="go2"><b>'+esc(m.title)+'</b><small>'+esc(fmtDay(d))+' · '+esc(k==='race'?'Corrida':nm(k))+whenTxt(m)+' · '+money(m.reward)+'</small></div><button class="x" data-ndel="'+esc(m.id)+'" aria-label="Apagar '+esc(m.title)+'">✕</button></div>'}).join('');
+  $('nextlist').innerHTML=nx.map(({m,d})=>{const k=whoOf(m);return '<div class="plc"><div class="go2"><b>'+esc(m.title)+'</b><small>'+esc(fmtDay(d))+' · '+esc(k==='race'?'Corrida':nm(k))+whenTxt(m)+' · '+money(m.reward)+'</small></div><button class="x" data-edit="'+esc(m.id)+'" aria-label="Editar '+esc(m.title)+'">✎</button><button class="x" data-ndel="'+esc(m.id)+'" aria-label="Apagar '+esc(m.title)+'">✕</button></div>'}).join('');
 
   // folha
   renderSheet();
@@ -919,7 +921,12 @@ function renderSheet(){
   $('duohint').textContent=fdloc==='sep'?'Cada um tem a sua missão, cada um no seu sítio (ex.: ginásios diferentes). Ganham a recompensa à parte.':'Os dois fazem a missão no mesmo sítio. Cada um marca a sua e ganha a recompensa. Sem corrida.';
   $('duostep').hidden=!sep;
   if(sep)$('duostep').textContent=duoFirst?'2 de 2 · Local de '+nm(other(me))+' (o de '+nm(me)+' já está marcado ✓)':'1 de 2 · Primeiro o local de '+nm(me);
-  $('form').querySelector('.go').textContent=sep&&!duoFirst?'Seguinte: local de '+nm(other(me)):'Lançar missão';
+  $('form').querySelector('.go').textContent=editId?'Guardar alterações':sep&&!duoFirst?'Seguinte: local de '+nm(other(me)):'Lançar missão';
+  $('sheeth').textContent=editId?'Editar missão':'Nova missão';
+  const em=editId&&S.missions.find(x=>x.id===editId),lockWho=!!(em&&doneAny(em));
+  document.querySelector('[data-who="duo"]').hidden=!!editId;
+  document.querySelectorAll('#who3 button').forEach(b=>b.disabled=lockWho&&b.dataset.who!==fwho);
+  $('wholock').hidden=!lockWho;
   document.querySelectorAll('[data-when]').forEach(b=>b.classList.toggle('on',b.dataset.when===fwhen));
   document.querySelectorAll('[data-day]').forEach(b=>b.classList.toggle('on',fdays.has(+b.dataset.day)));
   $('daysrow').hidden=fwhen!=='rep';$('daterow').hidden=fwhen!=='once';
@@ -931,6 +938,19 @@ function renderSheet(){
   document.querySelectorAll('[data-rmode]').forEach(b=>b.classList.toggle('on',b.dataset.rmode===frmode));
   $('rmodehint').textContent=frmode==='both'?'Os dois podem cumprir e ganham a recompensa. Quem chegar primeiro leva mais 50%.':'Só quem a cumprir primeiro ganha a recompensa. Depois fica fechada para o outro.';
 }
+
+function openEdit(id){
+  const m=S.missions.find(x=>x.id===id);if(!m)return;
+  editId=id;duoFirst=null;fdloc='same';
+  fwho=m.who;frmode=m.both?'both':'one';fwhen=m.daily?'rep':'once';
+  fdays=new Set(m.days&&m.days.length?m.days:[0,1,2,3,4,5,6]);
+  $('f-date').value=m.on&&m.on>today()?m.on:today();
+  $('f-title').value=m.title||'';$('f-place').value=m.place||'';$('f-reward').value=+m.reward||0;
+  $('f-saved').value='';$('f-keep').checked=false;$('f-search').value='';$('f-res').innerHTML='';
+  pick=hasLoc(m)?{lat:m.lat,lon:m.lon,fresh:false,area:areaOf(m)==='Outros'?'':areaOf(m),addr:'',city:m.city||''}:null;
+  openSheet();
+}
+const doneAny=m=>isDone(m)||m.da===today()||m.db===today();
 
 /* ---------- navegação ---------- */
 function setTab(t){
@@ -958,6 +978,20 @@ $('form').addEventListener('submit',async e=>{
   if(fwhen==='rep'){if(!fdays.size){renderSheet();return}if(fdays.size<7)base.days=[...fdays].sort()}
   else{const dv=$('f-date').value;if(dv&&dv>today())base.on=dv}
   if(fwho==='race'&&frmode==='both')base.both=true;
+  if(editId){
+    const m=S.missions.find(x=>x.id===editId);editId=null;if(!m){closeSheet();return}
+    const u={...m,title:base.title,place:base.place,area:base.area,city:base.city,lat:base.lat,lon:base.lon,reward:base.reward,daily:base.daily};
+    if(!doneAny(m))u.who=fwho;
+    if(base.days)u.days=base.days;else delete u.days;
+    if(base.on)u.on=base.on;else delete u.on;
+    if(u.who==='race'&&base.both)u.both=true;else delete u.both;
+    if(!saved&&$('f-keep').checked&&place)await saveDoc('places',{id:uid(),name:place,area,city:loc.city||'',lat:loc.lat,lon:loc.lon});
+    $('f-title').value='';$('f-place').value='';$('f-keep').checked=false;pick=null;
+    closeSheet();SFX.tick();await saveDoc('missions',u);
+    if(view!=='all'&&view!==areaOf(u))view='all';
+    if(!dueToday(u)){render();showBanner('Missão atualizada',fmtDay(nextDue(u)));return}
+    sel=u.id;render();showBanner('Missão atualizada','');setTimeout(()=>{scrollToCard(u.id);flyToM(u)},120);return;
+  }
   const cur={loc,place,area,saved:!!saved,keep:$('f-keep').checked};
   if(fwho==='duo'&&fdloc==='sep'&&!duoFirst){
     duoFirst=cur;$('f-place').value='';$('f-saved').value='';$('f-keep').checked=false;$('f-search').value='';$('f-res').innerHTML='';pick=null;
@@ -984,7 +1018,8 @@ document.addEventListener('submit',async e=>{
 document.addEventListener('click',e=>{
   const g=k=>e.target.closest('[data-'+k+']')?.dataset[k];
   let v;
-  if(e.target.closest('[data-new]')){fwho=null;frmode='one';fdloc='same';duoFirst=null;fwhen='rep';fdays=new Set([0,1,2,3,4,5,6]);$('f-date').value=today();openSheet();return}
+  if(v=g('edit'))return openEdit(v);
+  if(e.target.closest('[data-new]')){editId=null;fwho=null;frmode='one';fdloc='same';duoFirst=null;fwhen='rep';fdays=new Set([0,1,2,3,4,5,6]);$('f-date').value=today();openSheet();return}
   if(v=g('tab'))return setTab(v);
   if(v=g('view'))return setView(v);
   if(v=g('who')){fwho=v;duoFirst=null;return renderSheet()}
