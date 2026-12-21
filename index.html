@@ -232,6 +232,7 @@ label{font-size:13px;color:var(--mut);display:grid;gap:4px}
 .who3{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
 .who3 button.on.duo{background:linear-gradient(90deg,var(--a),var(--b));border-color:var(--navy);color:var(--navy)}
 #duohint{margin-top:6px}
+.stepb{background:linear-gradient(90deg,var(--a),var(--b));color:var(--navy);font-weight:800;border-radius:12px;padding:10px 12px;font-size:15px}
 .who3 button{min-height:46px;border-radius:12px;border:2px solid var(--line);background:var(--field);color:var(--ink);font-weight:800;cursor:pointer}
 .who3 button.on.a{background:var(--a);border-color:var(--a);color:var(--navy)}
 .who3 button.on.b{background:var(--b);border-color:var(--b);color:var(--navy)}
@@ -301,7 +302,7 @@ svg.run{width:1.1em;height:1.3em;vertical-align:-.25em;margin-right:3px}
   <div class="tug" id="tug"></div>
   <h2>Definições</h2>
   <div class="set">
-    <small class="hint">Versão 12 · cores claras</small>
+    <small class="hint">Versão 13 · locais para os dois</small>
     <div class="row2" id="roomrow" hidden>Código do jogo <span class="code" id="room"></span><button class="btn" id="inv" type="button">Convidar</button></div>
     <div class="row2" id="localme" hidden><span>Estou a jogar como</span><div class="seg"><button data-me="a" id="me-a"></button><button data-me="b" id="me-b"></button></div></div>
     <div class="row2"><button class="btn" id="snd" type="button">Som: ligado</button><button class="btn" id="ntf" type="button">Notificações: desligadas</button><button class="btn" id="swap" type="button" hidden>Trocar de jogador</button></div>
@@ -336,8 +337,9 @@ svg.run{width:1.1em;height:1.3em;vertical-align:-.25em;margin-right:3px}
   <form id="form">
     <div class="grab"></div>
     <h1 style="font-size:30px">Nova missão</h1>
-    <div><label>Para quem</label><div class="who3" id="who3"><button type="button" data-who="a" class="a" id="w-a"></button><button type="button" data-who="b" class="b" id="w-b"></button><button type="button" data-who="race" class="race"><svg class="run" viewBox="-11 -13 22 26" aria-hidden="true"><circle cx="2.5" cy="-9" r="2.8" fill="currentColor"/><path d="M1-5L-1.5 2.5M.5-3.5L5-1 8-4M.5-3.5L-3.5-2-6.5 1M-1.5 2.5L3.5 6 2.5 11M-1.5 2.5L-4.5 7-9 6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Corrida</button><button type="button" data-who="duo" class="duo">Os dois</button></div><small class="hint" id="duohint" hidden>Cada um fica com a sua missão e ganha a recompensa quando a cumprir. Sem corrida.</small><div id="racehint" hidden><div class="rmode"><button type="button" data-rmode="one">Só um faz</button><button type="button" data-rmode="both">Os dois fazem</button></div><p class="hint2" id="rmodehint"></p></div></div>
+    <div><label>Para quem</label><div class="who3" id="who3"><button type="button" data-who="a" class="a" id="w-a"></button><button type="button" data-who="b" class="b" id="w-b"></button><button type="button" data-who="race" class="race"><svg class="run" viewBox="-11 -13 22 26" aria-hidden="true"><circle cx="2.5" cy="-9" r="2.8" fill="currentColor"/><path d="M1-5L-1.5 2.5M.5-3.5L5-1 8-4M.5-3.5L-3.5-2-6.5 1M-1.5 2.5L3.5 6 2.5 11M-1.5 2.5L-4.5 7-9 6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Corrida</button><button type="button" data-who="duo" class="duo">Os dois</button></div><div class="rmode" id="duoloc" hidden><button type="button" data-dloc="same">Mesmo local</button><button type="button" data-dloc="sep">Cada um no seu</button></div><small class="hint" id="duohint" hidden></small><div id="racehint" hidden><div class="rmode"><button type="button" data-rmode="one">Só um faz</button><button type="button" data-rmode="both">Os dois fazem</button></div><p class="hint2" id="rmodehint"></p></div></div>
     <label>Missão <input id="f-title" type="text" maxlength="80" placeholder="Ex.: Treino de pernas" required></label>
+    <div class="stepb" id="duostep" hidden></div>
     <div class="two">
       <label>Sítio <input id="f-place" type="text" maxlength="40" placeholder="Ex.: Ginásio"></label>
       <label>Recompensa ($) <input id="f-reward" type="number" min="0" step="50" value="500"></label>
@@ -420,6 +422,7 @@ const doneFor=(m,k)=>isBoth(m)?m['d'+k]===today():isDone(m);
 const firstOf=m=>{const a=m.da===today()?m.ta:null,b=m.db===today()?m.tb:null;return a&&b?(a<=b?'a':'b'):a?'a':b?'b':null};
 const weekStart=(o=0)=>{const d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7)-7*o);return ds(d)};
 const wpts=k=>P[k].wk===weekStart()?P[k].wpts||0:0;
+let fdloc='same',duoFirst=null;
 let view='all',sel=null,picking=false,pick=null,fwho=null,frmode='one',fwhen='rep',fdays=new Set([0,1,2,3,4,5,6]);
 
 const SAMPLE={
@@ -910,7 +913,13 @@ function renderSheet(){
   $('pick').textContent=pick?'Mudar local':'Marcar no mapa';
   if(!fwho)fwho=other(me);
   document.querySelectorAll('#who3 button').forEach(b=>b.classList.toggle('on',b.dataset.who===fwho));
-  $('racehint').hidden=fwho!=='race';$('duohint').hidden=fwho!=='duo';
+  $('racehint').hidden=fwho!=='race';$('duohint').hidden=fwho!=='duo';$('duoloc').hidden=fwho!=='duo';
+  document.querySelectorAll('[data-dloc]').forEach(b=>b.classList.toggle('on',b.dataset.dloc===fdloc));
+  const sep=fwho==='duo'&&fdloc==='sep';
+  $('duohint').textContent=fdloc==='sep'?'Cada um tem a sua missão, cada um no seu sítio (ex.: ginásios diferentes). Ganham a recompensa à parte.':'Os dois fazem a missão no mesmo sítio. Cada um marca a sua e ganha a recompensa. Sem corrida.';
+  $('duostep').hidden=!sep;
+  if(sep)$('duostep').textContent=duoFirst?'2 de 2 · Local de '+nm(other(me))+' (o de '+nm(me)+' já está marcado ✓)':'1 de 2 · Primeiro o local de '+nm(me);
+  $('form').querySelector('.go').textContent=sep&&!duoFirst?'Seguinte: local de '+nm(other(me)):'Lançar missão';
   document.querySelectorAll('[data-when]').forEach(b=>b.classList.toggle('on',b.dataset.when===fwhen));
   document.querySelectorAll('[data-day]').forEach(b=>b.classList.toggle('on',fdays.has(+b.dataset.day)));
   $('daysrow').hidden=fwhen!=='rep';$('daterow').hidden=fwhen!=='once';
@@ -949,11 +958,19 @@ $('form').addEventListener('submit',async e=>{
   if(fwhen==='rep'){if(!fdays.size){renderSheet();return}if(fdays.size<7)base.days=[...fdays].sort()}
   else{const dv=$('f-date').value;if(dv&&dv>today())base.on=dv}
   if(fwho==='race'&&frmode==='both')base.both=true;
+  const cur={loc,place,area,saved:!!saved,keep:$('f-keep').checked};
+  if(fwho==='duo'&&fdloc==='sep'&&!duoFirst){
+    duoFirst=cur;$('f-place').value='';$('f-saved').value='';$('f-keep').checked=false;$('f-search').value='';$('f-res').innerHTML='';pick=null;
+    renderSheet();drawMarkers();$('duostep').scrollIntoView({behavior:'smooth',block:'start'});SFX.tick();return;
+  }
   const ws=fwho==='duo'?[other(me),me]:[fwho];
-  if(!saved&&$('f-keep').checked&&place)await saveDoc('places',{id:uid(),name:place,area,city:loc.city||'',lat:loc.lat,lon:loc.lon});
+  const locs={};if(fwho==='duo'&&fdloc==='sep'&&duoFirst){locs[me]=duoFirst;locs[other(me)]=cur}
+  for(const L of (duoFirst&&fwho==='duo'&&fdloc==='sep'?[duoFirst,cur]:[cur]))
+    if(!L.saved&&L.keep&&L.place)await saveDoc('places',{id:uid(),name:L.place,area:L.area,city:L.loc.city||'',lat:L.loc.lat,lon:L.loc.lon});
+  duoFirst=null;
   $('f-title').value='';$('f-place').value='';$('f-keep').checked=false;pick=null;
   closeSheet();SFX.tick();
-  let last=null;for(const k of ws){last={id:uid(),who:k,...base};await saveDoc('missions',last)}
+  let last=null;for(const k of ws){const L=locs[k];last={id:uid(),who:k,...base,...(L?{place:L.place,area:L.area,city:L.loc.city||'',lat:L.loc.lat,lon:L.loc.lon}:{})};await saveDoc('missions',last)}
   if(fwho!==me)ping(other(me),fwho==='race'?'Nova corrida de '+nm(me):fwho==='duo'?'Nova missão para os dois':'Nova missão de '+nm(me),'«'+title+'» · '+money(base.reward)+(area?' · '+area:''));
   if(view!=='all'&&view!==area)view='all';
   if(!dueToday(last)){render();showBanner('Missão agendada',fmtDay(nextDue(last)));return}
@@ -967,10 +984,11 @@ document.addEventListener('submit',async e=>{
 document.addEventListener('click',e=>{
   const g=k=>e.target.closest('[data-'+k+']')?.dataset[k];
   let v;
-  if(e.target.closest('[data-new]')){fwho=null;frmode='one';fwhen='rep';fdays=new Set([0,1,2,3,4,5,6]);$('f-date').value=today();openSheet();return}
+  if(e.target.closest('[data-new]')){fwho=null;frmode='one';fdloc='same';duoFirst=null;fwhen='rep';fdays=new Set([0,1,2,3,4,5,6]);$('f-date').value=today();openSheet();return}
   if(v=g('tab'))return setTab(v);
   if(v=g('view'))return setView(v);
-  if(v=g('who')){fwho=v;return renderSheet()}
+  if(v=g('who')){fwho=v;duoFirst=null;return renderSheet()}
+  if(v=g('dloc')){fdloc=v;duoFirst=null;return renderSheet()}
   if(v=g('rmode')){frmode=v;return renderSheet()}
   if(v=g('when')){fwhen=v;return renderSheet()}
   if(v=g('day')){v=+v;fdays.has(v)?fdays.delete(v):fdays.add(v);return renderSheet()}
