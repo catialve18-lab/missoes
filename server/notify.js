@@ -41,7 +41,9 @@ async function send(sub, msg) {
 }
 
 const isDone = m => m.doneOn === today;
-const pendingFor = (k, ms) => ms.filter(m => m.daily || !m.doneOn || m.doneOn === today).filter(m =>
+const dow = new Date(today + 'T12:00:00Z').getUTCDay();
+const dueToday = m => m.daily ? (!m.days || !m.days.length || m.days.includes(dow)) : (!m.on || m.on <= today);
+const pendingFor = (k, ms) => ms.filter(dueToday).filter(m => m.daily || !m.doneOn || m.doneOn === today).filter(m =>
   m.who === 'race' ? (m.both ? m['d' + k] !== today : !isDone(m)) : (m.who === k && !isDone(m))).length;
 
 async function room(id, subs) {

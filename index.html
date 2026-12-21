@@ -220,6 +220,8 @@ h2{font-size:26px;line-height:1.1;margin:22px 0 10px}
 label{font-size:13px;color:var(--mut);display:grid;gap:4px}
 .sheet input[type=text],.sheet input[type=number],.sheet select{background:#120a24;color:var(--ink);border:2px solid var(--line);border-radius:12px;padding:10px;font-size:16px;min-height:46px;width:100%}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:6px 0}.days button{aspect-ratio:1;border-radius:50%;border:2px solid #ffffff22;background:#ffffff0d;color:var(--ink,#fff);font:800 15px Archivo,sans-serif}.days button.on{border-color:var(--pink);background:#ff3d9a33;color:#fff}
+.hint{display:block;color:#ffffffaa;font-size:13px;margin-top:2px}.hint.err{color:var(--sun)}
 .cb{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--ink)}
 .cb input{width:22px;height:22px;accent-color:var(--pink)}
 .go{background:var(--pink);color:#fff;border:0;border-radius:14px;min-height:52px;font:400 22px Anton,sans-serif;letter-spacing:1px;cursor:pointer}
@@ -322,6 +324,8 @@ svg.run{width:1.1em;height:1.3em;vertical-align:-.25em;margin-right:3px}
   <h1>Hoje</h1>
   <p class="lead" id="todaylead"></p>
   <div class="shop" id="todaygrid" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))"></div>
+  <h2 id="nexth" hidden>Próximos dias</h2>
+  <div id="nextlist"></div>
 </div></div></section>
 
 <!-- NOVA MISSÃO -->
@@ -339,7 +343,12 @@ svg.run{width:1.1em;height:1.3em;vertical-align:-.25em;margin-right:3px}
     <div id="searchrow"><label>Procurar morada <input id="f-search" type="text" placeholder="Ex.: Rua da Sofia, Coimbra" autocomplete="off"></label><div id="f-res" class="georesults"></div></div>
     <div class="locline" id="locrow"><span id="f-loc">Ainda sem local no mapa.</span><button type="button" class="pickb" id="f-here">Estou aqui</button><button type="button" class="pickb" id="pick">Marcar no mapa</button></div>
     <label class="cb" id="keeprow"><input id="f-keep" type="checkbox"> Guardar este sítio para outras missões</label>
-    <label class="cb"><input id="f-daily" type="checkbox" checked> Repete todos os dias</label>
+    <div><label>Quando</label>
+      <div class="rmode"><button type="button" data-when="rep">Repete</button><button type="button" data-when="once">Só um dia</button></div>
+      <div class="days" id="daysrow"><button type="button" data-day="1">S</button><button type="button" data-day="2">T</button><button type="button" data-day="3">Q</button><button type="button" data-day="4">Q</button><button type="button" data-day="5">S</button><button type="button" data-day="6">S</button><button type="button" data-day="0">D</button></div>
+      <label id="daterow" hidden>Dia <input id="f-date" type="date"></label>
+      <small class="hint" id="whenhint"></small>
+    </div>
     <button class="go" type="submit">Lançar missão</button>
     <button class="btn" type="button" id="close">Fechar</button>
   </form>
@@ -408,7 +417,7 @@ const doneFor=(m,k)=>isBoth(m)?m['d'+k]===today():isDone(m);
 const firstOf=m=>{const a=m.da===today()?m.ta:null,b=m.db===today()?m.tb:null;return a&&b?(a<=b?'a':'b'):a?'a':b?'b':null};
 const weekStart=(o=0)=>{const d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7)-7*o);return ds(d)};
 const wpts=k=>P[k].wk===weekStart()?P[k].wpts||0:0;
-let view='all',sel=null,picking=false,pick=null,fwho=null,frmode='one';
+let view='all',sel=null,picking=false,pick=null,fwho=null,frmode='one',fwhen='rep',fdays=new Set([0,1,2,3,4,5,6]);
 
 const SAMPLE={
   missions:[
@@ -465,7 +474,15 @@ function earn(k,amt){
 
 /* ---------- lógica ---------- */
 const isDone=m=>m.doneOn===today();
-const visible=()=>S.missions.filter(m=>m.daily||!m.doneOn||m.doneOn===today()).sort((a,b)=>(isDone(a)-isDone(b))||(a.created-b.created));
+const DN=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+const dueOn=(m,d)=>m.daily?(!m.days||!m.days.length||m.days.includes(d.getDay())):(!m.on||m.on<=ds(d));
+const dueToday=m=>dueOn(m,new Date());
+const live=m=>dueToday(m)&&(m.daily||!m.doneOn||m.doneOn===today());
+const daysTxt=a=>{const o=[1,2,3,4,5,6,0].filter(d=>a.includes(d));return o.join()==='1,2,3,4,5'?'dias úteis':o.join()==='6,0'?'fim de semana':o.map(d=>DN[d]).join(' · ')};
+const whenTxt=m=>m.daily?(m.days&&m.days.length&&m.days.length<7?' · '+daysTxt(m.days):' · diária'):'';
+const nextDue=m=>{const d=new Date();for(let i=1;i<=370;i++){d.setDate(d.getDate()+1);if(dueOn(m,d))return new Date(d)}return null};
+const fmtDay=d=>{const t=new Date();t.setDate(t.getDate()+1);return ds(d)===ds(t)?'amanhã':DN[d.getDay()].toLowerCase()+', '+d.getDate()+' '+['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][d.getMonth()]};
+const visible=()=>S.missions.filter(live).sort((a,b)=>(isDone(a)-isDone(b))||(a.created-b.created));
 const forP=(k,arr)=>arr.filter(m=>whoOf(m)===k);
 let busy=false,redit=null;
 async function toggle(id,from){
@@ -480,7 +497,7 @@ async function toggle(id,from){
     if(race)upd.doneBy=was?null:k;
     const p={cash:Math.max(0,(q.cash||0)+sign*r),xp:Math.max(0,(q.xp||0)+sign*r)};
     const oldRank=Math.floor((q.xp||0)/LVL);
-    const after=forP(k,S.missions.map(x=>x.id===id?upd:x).filter(x=>x.daily||!x.doneOn||x.doneOn===today()));
+    const after=forP(k,S.missions.map(x=>x.id===id?upd:x).filter(live));
     let bonus=0;
     if(!was&&after.length&&after.every(isDone)&&q.bonusOn!==today()){
       p.streak=q.lastAll===yesterday()?(q.streak||0)+1:1;p.lastAll=today();p.bonusOn=today();
@@ -782,14 +799,14 @@ function cardHTML(m){
   const k=whoOf(m),d=isDone(m);
   if(isBoth(m)){const md=doneFor(m,me),o=other(me),od=doneFor(m,o),f=firstOf(m);
     const st=od&&!md?esc(nm(o))+' já fez: ganhas '+money(raceReward(m)):!od&&!md?'+50% ao primeiro ('+money(Math.round(raceReward(m)*1.5))+')':od?esc(nm(o))+' também fez':(P[o].name?'À espera de '+esc(nm(o)):'À espera do teu par');
-    return '<article class="card race'+(d?' done':'')+'" data-card="'+esc(m.id)+'"><div class="top"><span><span class="tag race">'+RUNSVG+'Corrida a dois</span> · '+esc(areaOf(m))+(m.daily?' · diária':'')+'</span><button class="x" data-del="'+esc(m.id)+'" aria-label="Apagar '+esc(m.title)+'">✕</button></div>'+
+    return '<article class="card race'+(d?' done':'')+'" data-card="'+esc(m.id)+'"><div class="top"><span><span class="tag race">'+RUNSVG+'Corrida a dois</span> · '+esc(areaOf(m))+whenTxt(m)+'</span><button class="x" data-del="'+esc(m.id)+'" aria-label="Apagar '+esc(m.title)+'">✕</button></div>'+
     '<div class="tt">'+esc(m.title)+'</div><div class="pl">'+esc(m.place||'')+'</div><div class="rw">'+money(raceReward(m))+'<span class="xtra">'+st+'</span></div>'+
     (md?'<button class="hold" data-undo="'+esc(m.id)+'"><span>'+(f===me?'Primeiro':'Feito')+' ✓ +'+money(+m['r'+me]||0)+' · desfazer</span></button>':'<button class="hold" aria-label="Segura para cumprir '+esc(m.title)+'"><i></i><span>Segura para cumprir</span></button>')+'</article>'}
   if(k==='race'){const w=m.doneBy==='a'||m.doneBy==='b'?m.doneBy:null;
-    return '<article class="card race'+(d?' done':'')+'" data-card="'+esc(m.id)+'"><div class="top"><span><span class="tag race">'+RUNSVG+'Corrida</span> · '+esc(areaOf(m))+(m.daily?' · diária':'')+'</span><button class="x" data-del="'+esc(m.id)+'" aria-label="Apagar '+esc(m.title)+'">✕</button></div>'+
+    return '<article class="card race'+(d?' done':'')+'" data-card="'+esc(m.id)+'"><div class="top"><span><span class="tag race">'+RUNSVG+'Corrida</span> · '+esc(areaOf(m))+whenTxt(m)+'</span><button class="x" data-del="'+esc(m.id)+'" aria-label="Apagar '+esc(m.title)+'">✕</button></div>'+
     '<div class="tt">'+esc(m.title)+'</div><div class="pl">'+esc(m.place||'')+'</div><div class="rw">'+money(raceReward(m))+'<span class="xtra">só para o primeiro</span></div>'+
     (d?(w===me?'<button class="hold" data-undo="'+esc(m.id)+'"><span>Ganhaste ✓ · desfazer</span></button>':'<button class="hold" disabled><span>'+esc(w?nm(w):'O teu par')+' chegou primeiro</span></button>'):'<button class="hold" aria-label="Segura para ganhar '+esc(m.title)+'"><i></i><span>Segura para ganhar</span></button>')+'</article>'}
-  return '<article class="card '+k+(d?' done':'')+'" data-card="'+esc(m.id)+'"><div class="top"><span><span class="tag '+k+'">'+esc(nm(k))+'</span> · '+esc(areaOf(m))+(m.daily?' · diária':'')+'</span><button class="x" data-del="'+esc(m.id)+'" aria-label="Apagar '+esc(m.title)+'">✕</button></div>'+
+  return '<article class="card '+k+(d?' done':'')+'" data-card="'+esc(m.id)+'"><div class="top"><span><span class="tag '+k+'">'+esc(nm(k))+'</span> · '+esc(areaOf(m))+whenTxt(m)+'</span><button class="x" data-del="'+esc(m.id)+'" aria-label="Apagar '+esc(m.title)+'">✕</button></div>'+
     '<div class="tt">'+esc(m.title)+'</div><div class="pl">'+esc(m.place||'')+'</div><div class="rw">'+money(m.reward)+'</div>'+
     (d?'<button class="hold" data-undo="'+esc(m.id)+'"><span>Cumprida ✓ · desfazer</span></button>':'<button class="hold" aria-label="Segura para cumprir '+esc(m.title)+'"><i></i><span>Segura para cumprir</span></button>')+'</article>';
 }
@@ -863,6 +880,11 @@ function render(){
   $('todaylead').textContent=loaded?(vAll.length?pend+' por cumprir · '+(vAll.length-pend)+' cumpridas · bónus para quem cumprir todas as suas':'Ainda não há missões. Carrega no +.'):'A carregar…';
   $('todaygrid').innerHTML=vAll.map(m=>{const k=whoOf(m),d=isDone(m);return '<div class="prize '+k+'" style="min-height:150px;'+(d?'opacity:.5':'')+'"><div class="by">'+esc(k==='race'?(isBoth(m)?'Corrida a dois'+(firstOf(m)?' · 1.º '+nm(firstOf(m)):''):d&&m.doneBy?'Corrida · ganhou '+nm(m.doneBy):'Corrida'):nm(k))+' · '+esc(areaOf(m))+'</div><div class="pt"'+(d?' style="text-decoration:line-through"':'')+'>'+esc(m.title)+'</div><div class="pp" style="font-size:22px">'+money(k==='race'?raceReward(m):m.reward)+'</div><button class="buy" data-mgo="'+esc(m.id)+'">'+(d?'Cumprida ✓':'Ver no mapa')+'</button></div>'}).join('');
 
+  // próximas (agendadas para outros dias)
+  const nx=S.missions.filter(m=>!dueToday(m)).map(m=>({m,d:nextDue(m)})).filter(x=>x.d).sort((a,b)=>a.d-b.d);
+  $('nexth').hidden=!nx.length;
+  $('nextlist').innerHTML=nx.map(({m,d})=>{const k=whoOf(m);return '<div class="plc"><div class="go2"><b>'+esc(m.title)+'</b><small>'+esc(fmtDay(d))+' · '+esc(k==='race'?'Corrida':nm(k))+whenTxt(m)+' · '+money(m.reward)+'</small></div><button class="x" data-ndel="'+esc(m.id)+'" aria-label="Apagar '+esc(m.title)+'">✕</button></div>'}).join('');
+
   // folha
   renderSheet();
 }
@@ -879,6 +901,14 @@ function renderSheet(){
   if(!fwho)fwho=other(me);
   document.querySelectorAll('#who3 button').forEach(b=>b.classList.toggle('on',b.dataset.who===fwho));
   $('racehint').hidden=fwho!=='race';
+  document.querySelectorAll('[data-when]').forEach(b=>b.classList.toggle('on',b.dataset.when===fwhen));
+  document.querySelectorAll('[data-day]').forEach(b=>b.classList.toggle('on',fdays.has(+b.dataset.day)));
+  $('daysrow').hidden=fwhen!=='rep';$('daterow').hidden=fwhen!=='once';
+  const fd=$('f-date');fd.min=today();if(!fd.value||fd.value<today())fd.value=today();
+  const wh=$('whenhint');wh.className='hint';
+  if(fwhen==='rep')wh.textContent=!fdays.size?'Escolhe pelo menos um dia.':fdays.size===7?'Todos os dias.':'Aparece só: '+daysTxt([...fdays])+'.';
+  else wh.textContent=fd.value===today()?'Só hoje.':'Aparece no dia '+fmtDay(new Date(fd.value+'T12:00'))+'.';
+  if(fwhen==='rep'&&!fdays.size)wh.className='hint err';
   document.querySelectorAll('[data-rmode]').forEach(b=>b.classList.toggle('on',b.dataset.rmode===frmode));
   $('rmodehint').textContent=frmode==='both'?'Os dois podem cumprir e ganham a recompensa. Quem chegar primeiro leva mais 50%.':'Só quem a cumprir primeiro ganha a recompensa. Depois fica fechada para o outro.';
 }
@@ -892,6 +922,7 @@ function setTab(t){
 function openSheet(){renderSheet();$('sheet').classList.add('on');$('sheet').setAttribute('aria-hidden','false');setTab('map')}
 function closeSheet(){$('sheet').classList.remove('on');$('sheet').setAttribute('aria-hidden','true')}
 $('close').onclick=closeSheet;
+$('f-date').addEventListener('input',renderSheet);
 $('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
 $('pick').onclick=()=>{picking=true;closeSheet();render();if(map&&pick){padMap();map.jumpTo({center:[pick.lon,pick.lat],zoom:Math.max(map.getZoom(),15)})}};
 $('pickno').onclick=()=>{picking=false;render();openSheet()};
@@ -904,7 +935,9 @@ $('form').addEventListener('submit',async e=>{
   if(!loc){$('pick').click();return}
   const place=$('f-place').value.trim()||(saved?saved.name:'');
   const area=loc.area||(loc.city?CN[loc.city]?.n:'')||'';
-  const base={title,place,area,city:loc.city||'',lat:loc.lat,lon:loc.lon,reward:Math.max(0,+$('f-reward').value||0),daily:$('f-daily').checked,doneOn:null,created:Date.now()};
+  const base={title,place,area,city:loc.city||'',lat:loc.lat,lon:loc.lon,reward:Math.max(0,+$('f-reward').value||0),daily:fwhen==='rep',doneOn:null,created:Date.now()};
+  if(fwhen==='rep'){if(!fdays.size){renderSheet();return}if(fdays.size<7)base.days=[...fdays].sort()}
+  else{const dv=$('f-date').value;if(dv&&dv>today())base.on=dv}
   if(fwho==='race'&&frmode==='both')base.both=true;
   const ws=[fwho];
   if(!saved&&$('f-keep').checked&&place)await saveDoc('places',{id:uid(),name:place,area,city:loc.city||'',lat:loc.lat,lon:loc.lon});
@@ -913,6 +946,7 @@ $('form').addEventListener('submit',async e=>{
   let last=null;for(const k of ws){last={id:uid(),who:k,...base};await saveDoc('missions',last)}
   if(fwho!==me)ping(other(me),fwho==='race'?'Nova corrida de '+nm(me):'Nova missão de '+nm(me),'«'+title+'» · '+money(base.reward)+(area?' · '+area:''));
   if(view!=='all'&&view!==area)view='all';
+  if(!dueToday(last)){render();showBanner('Missão agendada',fmtDay(nextDue(last)));return}
   sel=last.id;render();setTimeout(()=>{scrollToCard(last.id);flyToM(last)},120);
 });
 document.addEventListener('submit',async e=>{
@@ -923,11 +957,14 @@ document.addEventListener('submit',async e=>{
 document.addEventListener('click',e=>{
   const g=k=>e.target.closest('[data-'+k+']')?.dataset[k];
   let v;
-  if(e.target.closest('[data-new]')){fwho=null;frmode='one';openSheet();return}
+  if(e.target.closest('[data-new]')){fwho=null;frmode='one';fwhen='rep';fdays=new Set([0,1,2,3,4,5,6]);$('f-date').value=today();openSheet();return}
   if(v=g('tab'))return setTab(v);
   if(v=g('view'))return setView(v);
   if(v=g('who')){fwho=v;return renderSheet()}
   if(v=g('rmode')){frmode=v;return renderSheet()}
+  if(v=g('when')){fwhen=v;return renderSheet()}
+  if(v=g('day')){v=+v;fdays.has(v)?fdays.delete(v):fdays.add(v);return renderSheet()}
+  if(v=g('ndel')){const m=S.missions.find(x=>x.id===v);if(m&&confirm('Apagar «'+m.title+'»?'))delDoc('missions',v);return}
   if(v=g('take')){if(mode!=='db')return;savePlayer(v,{uid:myId});me=v;$('setup').hidden=true;return}
   if(v=g('claim')){if(mode!=='db'||P[v].uid||lockedMe())return;savePlayer(v,{uid:myId});me=v;$('setup').hidden=true;return}
   if(v=g('me')){if(lockedMe())return;me=v;try{localStorage.setItem('missoes-eu',v)}catch(e){};return render()}
