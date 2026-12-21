@@ -301,6 +301,7 @@ svg.run{width:1.1em;height:1.3em;vertical-align:-.25em;margin-right:3px}
   <div class="tug" id="tug"></div>
   <h2>Definições</h2>
   <div class="set">
+    <small class="hint">Versão 10 · missões para os dois e dias da semana</small>
     <div class="row2" id="roomrow" hidden>Código do jogo <span class="code" id="room"></span><button class="btn" id="inv" type="button">Convidar</button></div>
     <div class="row2" id="localme" hidden><span>Estou a jogar como</span><div class="seg"><button data-me="a" id="me-a"></button><button data-me="b" id="me-b"></button></div></div>
     <div class="row2"><button class="btn" id="snd" type="button">Som: ligado</button><button class="btn" id="ntf" type="button">Notificações: desligadas</button><button class="btn" id="swap" type="button" hidden>Trocar de jogador</button></div>
@@ -1025,7 +1026,15 @@ $('inv').onclick=async()=>{
   try{await navigator.clipboard.writeText(url);$('inv').textContent='Link copiado'}catch(e){$('inv').textContent=url}
 };
 $('swap').onclick=()=>{const k=lockedMe();if(!k)return;savePlayer(k,{uid:''})};
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol==='https:'){
+  // procura versão nova ao abrir e sempre que a app volta ao ecrã; se houver, recarrega sozinha
+  const hadSW=!!navigator.serviceWorker.controller;let reloaded=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadSW&&!reloaded&&!$('sheet').classList.contains('on')){reloaded=true;location.reload()}});
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
+    reg.update().catch(()=>{});
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{})});
+  }).catch(()=>{});
+}
 
 /* ---------- arranque ---------- */
 render();

@@ -1,5 +1,5 @@
 // Guarda a app e os mapas para abrir rápido e funcionar sem rede.
-const CACHE = 'missoes-v9';
+const CACHE = 'missoes-v10';
 const FILES = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png',
   'lib/maplibre-gl.js', 'lib/maplibre-gl.css'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
@@ -11,7 +11,8 @@ self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
   // rede primeiro (para receber atualizações), cache se não houver rede
-  e.respondWith(fetch(e.request).then(r => {
+  e.respondWith(fetch(new Request(e.request.url, { cache: 'no-cache', credentials: 'same-origin' })).then(r => {
+    if (!r.ok) return r;
     const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return r;
   }).catch(() => caches.match(e.request, {ignoreSearch: true})));
 });
