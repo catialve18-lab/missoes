@@ -302,7 +302,7 @@ svg.run{width:1.1em;height:1.3em;vertical-align:-.25em;margin-right:3px}
   <div class="tug" id="tug"></div>
   <h2>Definições</h2>
   <div class="set">
-    <small class="hint">Versão 13 · locais para os dois</small>
+    <small class="hint">Versão 14 · bónus diário de $100</small>
     <div class="row2" id="roomrow" hidden>Código do jogo <span class="code" id="room"></span><button class="btn" id="inv" type="button">Convidar</button></div>
     <div class="row2" id="localme" hidden><span>Estou a jogar como</span><div class="seg"><button data-me="a" id="me-a"></button><button data-me="b" id="me-b"></button></div></div>
     <div class="row2"><button class="btn" id="snd" type="button">Som: ligado</button><button class="btn" id="ntf" type="button">Notificações: desligadas</button><button class="btn" id="swap" type="button" hidden>Trocar de jogador</button></div>
@@ -507,12 +507,12 @@ async function toggle(id,from){
     let bonus=0;
     if(!was&&after.length&&after.every(isDone)&&q.bonusOn!==today()){
       p.streak=q.lastAll===yesterday()?(q.streak||0)+1:1;p.lastAll=today();p.bonusOn=today();
-      bonus=Math.min(3000,500+250*(p.streak-1));p.cash+=bonus;p.xp+=bonus;
+      bonus=Math.min(600,100+50*(p.streak-1));p.cash+=bonus;p.xp+=bonus;
       p.bonusAmt=bonus;p.prevStreak=q.streak||0;p.prevLastAll=q.lastAll||'';
     }
     // desfazer uma missão depois do bónus do dia: o bónus também sai
     if(was&&q.bonusOn===today()&&!after.every(isDone)){
-      bonus=-(q.bonusAmt??Math.min(3000,500+250*((q.streak||1)-1)));
+      bonus=-(q.bonusAmt??Math.min(600,100+50*((q.streak||1)-1)));
       p.cash=Math.max(0,p.cash+bonus);p.xp=Math.max(0,p.xp+bonus);
       p.bonusOn='';p.bonusAmt=0;p.streak=q.prevStreak??Math.max(0,(q.streak||1)-1);p.lastAll=q.prevLastAll??'';
     }
