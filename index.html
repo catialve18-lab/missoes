@@ -229,7 +229,9 @@ label{font-size:13px;color:var(--mut);display:grid;gap:4px}
 .locline{flex-wrap:wrap}.locline span{flex:1 1 100%}
 .georesults{display:grid;gap:6px;margin-top:6px}.georesults button{text-align:left;background:#120a24;border:2px solid var(--line);border-radius:12px;padding:8px 10px;color:var(--ink);cursor:pointer;display:grid}.georesults b{font-weight:800;font-size:15px}.georesults span{font-size:13px;color:var(--mut)}.locline span.ok{color:var(--b);font-weight:700}
 .pickb{border:2px solid var(--pink);background:transparent;color:var(--pink);border-radius:12px;min-height:44px;padding:0 12px;font-weight:800;cursor:pointer}
-.who3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.who3{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+.who3 button.on.duo{background:linear-gradient(90deg,var(--a),var(--b));border-color:#fff;color:#120a24}
+#duohint{margin-top:6px}
 .who3 button{min-height:46px;border-radius:12px;border:2px solid var(--line);background:#120a24;color:var(--ink);font-weight:800;cursor:pointer}
 .who3 button.on.a{background:var(--a);border-color:var(--a);color:#120a24}
 .who3 button.on.b{background:var(--b);border-color:var(--b);color:#120a24}
@@ -333,7 +335,7 @@ svg.run{width:1.1em;height:1.3em;vertical-align:-.25em;margin-right:3px}
   <form id="form">
     <div class="grab"></div>
     <h1 style="font-size:30px">Nova missão</h1>
-    <div><label>Para quem</label><div class="who3" id="who3"><button type="button" data-who="a" class="a" id="w-a"></button><button type="button" data-who="b" class="b" id="w-b"></button><button type="button" data-who="race" class="race"><svg class="run" viewBox="-11 -13 22 26" aria-hidden="true"><circle cx="2.5" cy="-9" r="2.8" fill="currentColor"/><path d="M1-5L-1.5 2.5M.5-3.5L5-1 8-4M.5-3.5L-3.5-2-6.5 1M-1.5 2.5L3.5 6 2.5 11M-1.5 2.5L-4.5 7-9 6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Corrida</button></div><div id="racehint" hidden><div class="rmode"><button type="button" data-rmode="one">Só um faz</button><button type="button" data-rmode="both">Os dois fazem</button></div><p class="hint2" id="rmodehint"></p></div></div>
+    <div><label>Para quem</label><div class="who3" id="who3"><button type="button" data-who="a" class="a" id="w-a"></button><button type="button" data-who="b" class="b" id="w-b"></button><button type="button" data-who="race" class="race"><svg class="run" viewBox="-11 -13 22 26" aria-hidden="true"><circle cx="2.5" cy="-9" r="2.8" fill="currentColor"/><path d="M1-5L-1.5 2.5M.5-3.5L5-1 8-4M.5-3.5L-3.5-2-6.5 1M-1.5 2.5L3.5 6 2.5 11M-1.5 2.5L-4.5 7-9 6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Corrida</button><button type="button" data-who="duo" class="duo">Os dois</button></div><small class="hint" id="duohint" hidden>Cada um fica com a sua missão e ganha a recompensa quando a cumprir. Sem corrida.</small><div id="racehint" hidden><div class="rmode"><button type="button" data-rmode="one">Só um faz</button><button type="button" data-rmode="both">Os dois fazem</button></div><p class="hint2" id="rmodehint"></p></div></div>
     <label>Missão <input id="f-title" type="text" maxlength="80" placeholder="Ex.: Treino de pernas" required></label>
     <div class="two">
       <label>Sítio <input id="f-place" type="text" maxlength="40" placeholder="Ex.: Ginásio"></label>
@@ -900,7 +902,7 @@ function renderSheet(){
   $('pick').textContent=pick?'Mudar local':'Marcar no mapa';
   if(!fwho)fwho=other(me);
   document.querySelectorAll('#who3 button').forEach(b=>b.classList.toggle('on',b.dataset.who===fwho));
-  $('racehint').hidden=fwho!=='race';
+  $('racehint').hidden=fwho!=='race';$('duohint').hidden=fwho!=='duo';
   document.querySelectorAll('[data-when]').forEach(b=>b.classList.toggle('on',b.dataset.when===fwhen));
   document.querySelectorAll('[data-day]').forEach(b=>b.classList.toggle('on',fdays.has(+b.dataset.day)));
   $('daysrow').hidden=fwhen!=='rep';$('daterow').hidden=fwhen!=='once';
@@ -939,12 +941,12 @@ $('form').addEventListener('submit',async e=>{
   if(fwhen==='rep'){if(!fdays.size){renderSheet();return}if(fdays.size<7)base.days=[...fdays].sort()}
   else{const dv=$('f-date').value;if(dv&&dv>today())base.on=dv}
   if(fwho==='race'&&frmode==='both')base.both=true;
-  const ws=[fwho];
+  const ws=fwho==='duo'?[other(me),me]:[fwho];
   if(!saved&&$('f-keep').checked&&place)await saveDoc('places',{id:uid(),name:place,area,city:loc.city||'',lat:loc.lat,lon:loc.lon});
   $('f-title').value='';$('f-place').value='';$('f-keep').checked=false;pick=null;
   closeSheet();SFX.tick();
   let last=null;for(const k of ws){last={id:uid(),who:k,...base};await saveDoc('missions',last)}
-  if(fwho!==me)ping(other(me),fwho==='race'?'Nova corrida de '+nm(me):'Nova missão de '+nm(me),'«'+title+'» · '+money(base.reward)+(area?' · '+area:''));
+  if(fwho!==me)ping(other(me),fwho==='race'?'Nova corrida de '+nm(me):fwho==='duo'?'Nova missão para os dois':'Nova missão de '+nm(me),'«'+title+'» · '+money(base.reward)+(area?' · '+area:''));
   if(view!=='all'&&view!==area)view='all';
   if(!dueToday(last)){render();showBanner('Missão agendada',fmtDay(nextDue(last)));return}
   sel=last.id;render();setTimeout(()=>{scrollToCard(last.id);flyToM(last)},120);
