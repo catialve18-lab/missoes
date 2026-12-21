@@ -128,6 +128,7 @@ h2{font-size:26px;line-height:1.1;margin:22px 0 10px}
 .hold.go i{transform:scaleX(1);transition:transform .75s linear}
 .card.done{background:linear-gradient(160deg,#f1f4f9,#e6ebf3)}
 .card.done .tt{text-decoration:line-through;opacity:.6}
+.hold.locked{display:grid;place-items:center;background:transparent;border:2px dashed var(--line);color:var(--mut);font:700 15px Archivo,sans-serif;cursor:default}
 .card.done .hold{background:transparent;border:2px solid var(--line);font-size:16px}
 .card.empty{text-align:center;display:grid;place-items:center;min-height:170px;color:var(--mut)}
 .card.empty b{display:block;font:400 24px Anton,sans-serif;color:var(--ink);margin-bottom:6px}
@@ -303,7 +304,7 @@ svg.run{width:1.1em;height:1.3em;vertical-align:-.25em;margin-right:3px}
   <div class="tug" id="tug"></div>
   <h2>Definições</h2>
   <div class="set">
-    <small class="hint">Versão 16 · editar missões</small>
+    <small class="hint">Versão 17 · tarefas do outro bloqueadas</small>
     <div class="row2" id="roomrow" hidden>Código do jogo <span class="code" id="room"></span><button class="btn" id="inv" type="button">Convidar</button></div>
     <div class="row2" id="localme" hidden><span>Estou a jogar como</span><div class="seg"><button data-me="a" id="me-a"></button><button data-me="b" id="me-b"></button></div></div>
     <div class="row2"><button class="btn" id="snd" type="button">Som: ligado</button><button class="btn" id="ntf" type="button">Notificações: desligadas</button><button class="btn" id="swap" type="button" hidden>Trocar de jogador</button></div>
@@ -498,6 +499,7 @@ async function toggle(id,from){
     const m=S.missions.find(x=>x.id===id);if(!m)return;
     if(isBoth(m))return await toggleBoth(m,from);
     const race=isRace(m),was=isDone(m);
+    if(!race&&whoOf(m)!==me)return;
     if(race&&was&&m.doneBy!==me)return;
     const k=race?(was?m.doneBy:me):whoOf(m),q=P[k];
     const upd={...m,doneOn:was?null:today()},r=race?raceReward(m):(+m.reward||0),sign=was?-1:1;
@@ -795,7 +797,7 @@ function onDeck(){
 deck.addEventListener('scroll',()=>{clearTimeout(dt);dt=setTimeout(onDeck,70)},{passive:true});
 let holdT=null;
 deck.addEventListener('pointerdown',e=>{
-  const b=e.target.closest('.hold');if(!b)return;
+  const b=e.target.closest('.hold');if(!b||b.classList.contains('locked'))return;
   const card=b.closest('.card'),id=card.dataset.card,m=S.missions.find(x=>x.id===id);if(!m)return;
   if(doneFor(m,me)||b.dataset.undo)return;
   e.preventDefault();b.classList.add('go');SFX.charge();buzz(10);
@@ -823,7 +825,8 @@ function cardHTML(m){
     (d?(w===me?'<button class="hold" data-undo="'+esc(m.id)+'"><span>Ganhaste ✓ · desfazer</span></button>':'<button class="hold" disabled><span>'+esc(w?nm(w):'O teu par')+' chegou primeiro</span></button>'):'<button class="hold" aria-label="Segura para ganhar '+esc(m.title)+'"><i></i><span>Segura para ganhar</span></button>')+'</article>'}
   return '<article class="card '+k+(d?' done':'')+'" data-card="'+esc(m.id)+'"><div class="top"><span><span class="tag '+k+'">'+esc(nm(k))+'</span> · '+esc(areaOf(m))+whenTxt(m)+'</span><span class="acts"><button class="x" data-edit="'+esc(m.id)+'" aria-label="Editar '+esc(m.title)+'">✎</button><button class="x" data-del="'+esc(m.id)+'" aria-label="Apagar '+esc(m.title)+'">✕</button></span></div>'+
     '<div class="tt">'+esc(m.title)+'</div><div class="pl">'+esc(m.place||'')+'</div><div class="rw">'+money(m.reward)+'</div>'+
-    (d?'<button class="hold" data-undo="'+esc(m.id)+'"><span>Cumprida ✓ · desfazer</span></button>':'<button class="hold" aria-label="Segura para cumprir '+esc(m.title)+'"><i></i><span>Segura para cumprir</span></button>')+'</article>';
+    (k!==me?'<div class="hold locked"><span>'+(d?'✓ '+esc(nm(k))+' já cumpriu':'🔒 Só '+esc(nm(k))+' pode cumprir')+'</span></div>':
+    d?'<button class="hold" data-undo="'+esc(m.id)+'"><span>Cumprida ✓ · desfazer</span></button>':'<button class="hold" aria-label="Segura para cumprir '+esc(m.title)+'"><i></i><span>Segura para cumprir</span></button>')+'</article>';
 }
 
 /* ---------- interface ---------- */
